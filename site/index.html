@@ -91,6 +91,7 @@ section + section { border-top: 1px solid var(--rule); }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 40px 72px; align-items: start; }
 .two figure img { border: 1px solid var(--rule); border-radius: 12px; }
 figcaption { margin-top: 10px; }
+.pics { display: grid; gap: 34px; }
 .can { margin-top: 30px; }
 .can > div { border-top: 1px solid var(--rule); padding-block: 15px 17px; }
 .can dt { font-weight: 700; }
@@ -173,15 +174,27 @@ footer p + p { margin-top: 10px; }
   <div class="wrap two">
     <div>
       <h2><span lang="en">What the offline editor can do</span><span lang="de">Was der Offline-Editor kann</span></h2>
+      <p class="lead"><span lang="en">It is Overleaf’s own editor, running on your Mac.</span><span lang="de">Es ist der Editor von Overleaf, nur läuft er auf deinem Mac.</span></p>
       <dl class="can">
+        <div><dt><span lang="en">Code or visual</span><span lang="de">Code oder visuell</span></dt><dd><span lang="en">Write LaTeX, or switch to the view that already formats headings, formulas and tables.</span><span lang="de">Schreib LaTeX, oder wechsle in die Ansicht, die Überschriften, Formeln und Tabellen schon gestaltet zeigt.</span></dd></div>
+        <div><dt><span lang="en">PDF beside the text</span><span lang="de">PDF neben dem Text</span></dt><dd><span lang="en">Your own LaTeX makes it. Jump from a sentence to its place in the PDF, and back with a double click.</span><span lang="de">Dein eigenes LaTeX erzeugt es. Spring von einem Satz zur Stelle im PDF und mit einem Doppelklick zurück.</span></dd></div>
+        <div><dt><span lang="en">Citations and commands</span><span lang="de">Zitate und Befehle</span></dt><dd><span lang="en">Type <code>\cite{</code> and pick from your .bib file. Labels and LaTeX commands are suggested too.</span><span lang="de">Tipp <code>\cite{</code> und wähle aus deiner .bib-Datei. Auch Labels und LaTeX-Befehle schlägt der Editor vor.</span></dd></div>
+        <div><dt><span lang="en">Spelling and search</span><span lang="de">Rechtschreibung und Suche</span></dt><dd><span lang="en">Spell check in English and German, and a search through all files of the paper.</span><span lang="de">Rechtschreibprüfung für Deutsch und Englisch, dazu eine Suche über alle Dateien des Papers.</span></dd></div>
         <div><dt><span lang="en">Go back to an earlier version</span><span lang="de">Zurück zu einer früheren Fassung</span></dt><dd><span lang="en">Onleaf saves versions while you write. Compare them, give them names, and bring back one file or the whole paper.</span><span lang="de">Onleaf speichert beim Schreiben Fassungen mit. Du kannst sie vergleichen, benennen und eine Datei oder das ganze Paper zurückholen.</span></dd></div>
         <div><dt><span lang="en">Find a math symbol</span><span lang="de">Ein mathematisches Zeichen finden</span></dt><dd><span lang="en">Pick one of 248 symbols or search for “subset”. A click inserts the command, and the tooltip tells you if you need a package.</span><span lang="de">Wähle aus 248 Zeichen oder such nach „Teilmenge“. Ein Klick fügt den Befehl ein, und der Hinweis sagt dir, ob du ein Paket brauchst.</span></dd></div>
+        <div><dt><span lang="en">What needs the internet</span><span lang="de">Was Internet braucht</span></dt><dd><span lang="en">Comments, tracked changes and seeing your <span class="nb">co-authors</span> type.</span><span lang="de">Kommentare, Vorschläge und das Live-Schreiben mit deinen Mitautoren.</span></dd></div>
       </dl>
     </div>
+    <div class="pics">
+    <figure>
+      <img src="img/visual.webp" width="1155" height="1118" loading="lazy" alt="The visual view of the offline editor: title, abstract, headings and a formula of the paper about paper boats">
+      <figcaption class="small soft"><span lang="en">The visual view, without any internet.</span><span lang="de">Die visuelle Ansicht, ganz ohne Internet.</span></figcaption>
+    </figure>
     <figure>
       <img src="img/symbols.webp" width="1176" height="706" loading="lazy" alt="The symbol palette below the text of the paper about paper boats, with the command \subseteq in a tooltip">
       <figcaption class="small soft"><span lang="en">The Ω button above the text opens the palette.</span><span lang="de">Der Knopf Ω über dem Text öffnet die Palette.</span></figcaption>
     </figure>
+    </div>
   </div>
 </section>
 
