@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const { EventEmitter } = require("node:events");
 const { hashId, randomId } = require("../util/ids");
 const { HttpError } = require("../util/errors");
+const { isInside } = require("../util/inside");
 const FileTypes = require("./FileTypes");
 
 function readHead(absPath, maxBytes) {
@@ -292,6 +293,10 @@ class ProjectTree extends EventEmitter {
         throw new HttpError(400, "a folder with this name already exists");
       }
       const absPath = Path.join(this.absPath(parent), name);
+      // The tree does not show links out of the project, and may not know yet.
+      if (!isInside(this.rootPath, absPath)) {
+        throw new HttpError(400, "a link with this name already exists");
+      }
       await fsp.writeFile(absPath, buffer);
       const events = [];
       await this._reconcileFolder(parent, this.absPath(parent), 0, events, {
@@ -550,6 +555,9 @@ class ProjectTree extends EventEmitter {
       let stat = null;
       if (entry.isSymbolicLink()) {
         try {
+          // A folder from somebody else may have links to the user's own
+          // files; TeX could not read them either (sandbox.js).
+          if (!isInside(this.rootPath, absPath)) continue;
           stat = await fsp.stat(absPath);
         } catch {
           continue; // dangling link

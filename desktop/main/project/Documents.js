@@ -3,7 +3,9 @@ const fs = require("node:fs");
 const { isUtf8 } = require("node:buffer");
 const { EventEmitter } = require("node:events");
 const { requireVendored } = require("../util/vendor");
+const { isInside } = require("../util/inside");
 const FileTypes = require("./FileTypes");
+const { changedRanges } = require("../util/lineDiff");
 
 // The same operational-transformation text type that Overleaf's
 // document-updater service runs on the server.
@@ -46,10 +48,26 @@ const isHighSurrogate = (code) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
 
 /**
- * A minimal OT operation turning `oldText` into `newText`: replace the part
- * between the common prefix and the common suffix.
+ * An OT operation turning `oldText` into `newText`, with one part per changed
+ * place: what is being typed between two of them stays where it is.
  */
 function diffToOp(oldText, newText) {
+  const a = oldText.split(/(?<=\n)/);
+  const b = newText.split(/(?<=\n)/);
+  const offsets = [0];
+  for (const line of a) offsets.push(offsets.at(-1) + line.length);
+  // From the end, so that no part moves the position of the next one.
+  return changedRanges(a, b)
+    .reverse()
+    .flatMap(({ a0, a1, b0, b1 }) =>
+      replaceOp(a.slice(a0, a1).join(""), b.slice(b0, b1).join("")).map(
+        (part) => ({ ...part, p: part.p + offsets[a0] }),
+      ),
+    );
+}
+
+/** Replace the part between the common prefix and the common suffix. */
+function replaceOp(oldText, newText) {
   const minLength = Math.min(oldText.length, newText.length);
   let start = 0;
   while (
@@ -301,6 +319,9 @@ class Documents extends EventEmitter {
   _write(doc) {
     const absPath = this.tree.absPath(doc.node);
     try {
+      if (!isInside(this.tree.rootPath, absPath)) {
+        throw new Error("is a link to a file outside the project");
+      }
       fs.writeFileSync(absPath, encodeFile(doc));
       const stat = fs.statSync(absPath);
       doc.diskSize = stat.size;

@@ -11,7 +11,7 @@ const extension = (name) =>
   Path.resolve(__dirname, "frontend/js/extensions", name);
 
 module.exports = {
-  appName: "LocalLeaf",
+  appName: "Onleaf",
   // No server-side modules: there is no server.
   moduleImportSequence: [],
   overleafModuleImports: {

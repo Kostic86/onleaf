@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 "use strict";
 /**
- * Checks LocalLeaf against the Overleaf code it is built on.
+ * Checks Onleaf against the Overleaf code it is built on.
  *
  *   node desktop/scripts/check-upstream.js
  *       Static checks of the checked-out tree (no git needed; build.sh runs
- *       this): every Overleaf file LocalLeaf replaces, reuses, ports or
+ *       this): every Overleaf file Onleaf replaces, reuses, ports or
  *       extends is still there, the module slots are still used, and the
  *       replaced front-end modules still export what the rest of the editor
  *       imports from them.
@@ -184,7 +184,7 @@ function replacedModules(root) {
   });
 }
 
-/** Every Overleaf file LocalLeaf depends on, with the local file to review. */
+/** Every Overleaf file Onleaf depends on, with the local file to review. */
 function upstreamPaths(root = REPO_DIR) {
   const entries = [...replacedModules(root)];
   for (const [name, source] of Object.entries(SOURCES)) {
@@ -306,7 +306,7 @@ function normalizeUrl(url) {
   );
 }
 
-// ------------------------------------------------- what LocalLeaf implements
+// ------------------------------------------------- what Onleaf implements
 
 function localRoutes() {
   const text = read(REPO_DIR, "desktop/main/server/Api.js") || "";
@@ -410,7 +410,7 @@ function staticChecks(tree) {
     }
   }
 
-  // Module slots that LocalLeaf fills must still be read by the front end.
+  // Module slots that Onleaf fills must still be read by the front end.
   const slots = describe(tree).slots;
   for (const slot of usedSlots()) {
     if (!slots.has(slot)) {
@@ -454,7 +454,7 @@ function report(baseCommit, targetTree, targetRef) {
       (count ? ` (${count.trim()} commits)` : ""),
   );
 
-  // 1. files LocalLeaf depends on
+  // 1. files Onleaf depends on
   const changed = [];
   for (const entry of upstreamPaths(targetTree.root)) {
     const a = read(baseTree.root, entry.upstream);
@@ -463,11 +463,11 @@ function report(baseCommit, targetTree, targetRef) {
   }
   if (changed.length === 0) {
     console.log(
-      `\n${green("No file that LocalLeaf replaces, reuses or ports was changed.")}`,
+      `\n${green("No file that Onleaf replaces, reuses or ports was changed.")}`,
     );
   } else {
     console.log(
-      `\n${bold("Changed files that LocalLeaf depends on")} — compare each with the local file:`,
+      `\n${bold("Changed files that Onleaf depends on")} — compare each with the local file:`,
     );
     for (const kind of ["replaced", "reused", "ported", "contract", "build"]) {
       const entries = changed.filter((entry) => entry.kind === kind);
@@ -544,7 +544,7 @@ function main() {
   if (problems.length > 0) {
     console.error(
       red(
-        `LocalLeaf does not fit this version of Overleaf (${targetTree.label}):`,
+        `Onleaf does not fit this version of Overleaf (${targetTree.label}):`,
       ),
     );
     for (const problem of problems) console.error(`\n  - ${problem}`);
@@ -553,7 +553,7 @@ function main() {
     const total = upstreamPaths(targetTree.root).length;
     console.log(
       green(
-        `LocalLeaf fits Overleaf ${targetTree.label}: ${total} files it depends on are present, replaced modules and module slots match.`,
+        `Onleaf fits Overleaf ${targetTree.label}: ${total} files it depends on are present, replaced modules and module slots match.`,
       ),
     );
   }

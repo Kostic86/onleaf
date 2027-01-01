@@ -1,5 +1,5 @@
 "use strict";
-// LocalLeaf has to fit the Overleaf it is checked out with: this is the same
+// Onleaf has to fit the Overleaf it is checked out with: this is the same
 // check build.sh runs (see desktop/UPGRADING.md).
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -10,7 +10,7 @@ const { spawnSync } = require("node:child_process");
 const DESKTOP_DIR = Path.join(__dirname, "..");
 const SCRIPT = Path.join(DESKTOP_DIR, "scripts", "check-upstream.js");
 
-test("LocalLeaf fits the checked-out Overleaf", () => {
+test("Onleaf fits the checked-out Overleaf", () => {
   const result = spawnSync(process.execPath, [SCRIPT, "--quiet"], {
     encoding: "utf8",
   });

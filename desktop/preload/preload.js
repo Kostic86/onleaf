@@ -29,6 +29,27 @@ contextBridge.exposeInMainWorld("localleafBridge", {
   chooseTexDirectory: () => ipcRenderer.invoke("app:choose-tex-directory"),
   resetTexDirectory: () => ipcRenderer.invoke("app:reset-tex-directory"),
   getAppInfo: () => ipcRenderer.invoke("app:get-info"),
+
+  // ---- the Overleaf server; each answers { value } or { error }
+  overleafStatus: () => ipcRenderer.invoke("overleaf:status"),
+  overleafSetServer: (address) =>
+    ipcRenderer.invoke("overleaf:set-server", address),
+  overleafForgetServer: () => ipcRenderer.invoke("overleaf:forget-server"),
+  overleafSignIn: () => ipcRenderer.invoke("overleaf:sign-in"),
+  overleafMode: () => ipcRenderer.invoke("overleaf:mode"),
+  overleafSetOffline: (offline) =>
+    ipcRenderer.invoke("overleaf:set-offline", offline),
+  overleafSignOut: () => ipcRenderer.invoke("overleaf:sign-out"),
+  overleafProjects: () => ipcRenderer.invoke("overleaf:projects"),
+  overleafOpen: (projectId) => ipcRenderer.invoke("overleaf:open", projectId),
+  overleafSync: () => ipcRenderer.invoke("overleaf:sync"),
+  overleafFolderState: () => ipcRenderer.invoke("overleaf:folder-state"),
+  overleafSetPaused: (paused) =>
+    ipcRenderer.invoke("overleaf:set-paused", paused),
+
+  // ---- the panel for an AI tool (desktop/main/ai)
+  aiToggle: () => ipcRenderer.invoke("ai:toggle"),
+
   // Commands from the app's menus (DesktopApp.sendCommand). Returns a
   // function that stops listening.
   onCommand: (handler) => {

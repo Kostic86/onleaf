@@ -75,8 +75,10 @@ class ProjectSession extends EventEmitter {
    * @param {string} options.rootPath
    * @param {import('../AppState').AppState} options.appState
    * @param {(absPath: string) => Promise<void>} [options.trash]
+   * @param {object} [options.compileRules] onlyOnRequest, approveRc: see
+   *   Compiler.js
    */
-  constructor({ rootPath, appState, trash }) {
+  constructor({ rootPath, appState, trash, compileRules = {} }) {
     super();
     this.rootPath = rootPath;
     this.appState = appState;
@@ -94,6 +96,7 @@ class ProjectSession extends EventEmitter {
       getSettings: () => ({
         compiler: this.getCompiler(),
         ...appState.getCompileSettings(),
+        ...compileRules,
       }),
     });
     /** @type {Map<string, (eventName: string, args: any[]) => void>} */
@@ -387,11 +390,18 @@ class ProjectSession extends EventEmitter {
 
   // ----------------------------------------------------------------- compile
 
-  async compile({ rootDocId, draft, stopOnFirstError, preview = false }) {
+  async compile({
+    rootDocId,
+    draft,
+    stopOnFirstError,
+    preview = false,
+    automatic = false,
+  }) {
     const requested = rootDocId && this.tree.getNode(rootDocId);
     const rootNode =
       requested && requested.type === "doc" ? requested : this.getRootDocNode();
     return await this.compiler.compile({
+      automatic,
       rootNode,
       draft,
       stopOnFirstError,

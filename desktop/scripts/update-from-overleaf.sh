@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Brings a newer version of Overleaf into LocalLeaf.
+# Brings a newer version of Overleaf into Onleaf.
 #
 #   desktop/scripts/update-from-overleaf.sh --check [<ref>]
-#       Fetch Overleaf and report what an update would mean for LocalLeaf.
+#       Fetch Overleaf and report what an update would mean for Onleaf.
 #       Changes nothing.
 #
 #   desktop/scripts/update-from-overleaf.sh [<ref>]
 #       Fetch Overleaf, merge it into the current branch, record the new base
-#       in desktop/upstream.json and commit the merge if LocalLeaf still fits.
+#       in desktop/upstream.json and commit the merge if Onleaf still fits.
 #       If it does not, the merge is left uncommitted with a list of what to
 #       adapt.
 #
@@ -80,21 +80,21 @@ NEW_SHORT="$(git rev-parse --short=10 "$NEW")"
 NEW_DATE="$(git show -s --format=%cs "$NEW")"
 
 if git merge-base --is-ancestor "$NEW" HEAD; then
-  echo "LocalLeaf already contains Overleaf $NEW_SHORT ($NEW_DATE). Nothing to do."
+  echo "Onleaf already contains Overleaf $NEW_SHORT ($NEW_DATE). Nothing to do."
   exit 0
 fi
 git cat-file -e "$BASE^{commit}" 2>/dev/null ||
   die "the recorded base commit $BASE is not in this clone (shallow clone?). Run: git fetch --unshallow"
 
-step "What changes for LocalLeaf (Overleaf ${BASE:0:10} -> $NEW_SHORT)"
+step "What changes for Onleaf (Overleaf ${BASE:0:10} -> $NEW_SHORT)"
 FITS=1
 node desktop/scripts/check-upstream.js --against "$NEW" || FITS=0
 
 if [ "$CHECK_ONLY" = "1" ]; then
   if [ "$FITS" = "1" ]; then
-    echo "LocalLeaf fits Overleaf $NEW_SHORT as it is. Review the report, then run this script without --check."
+    echo "Onleaf fits Overleaf $NEW_SHORT as it is. Review the report, then run this script without --check."
   else
-    echo "LocalLeaf needs the changes listed above before it builds with Overleaf $NEW_SHORT."
+    echo "Onleaf needs the changes listed above before it builds with Overleaf $NEW_SHORT."
   fi
   exit 0
 fi
@@ -109,7 +109,7 @@ git merge --no-ff --no-commit "$NEW" >/dev/null 2>&1 || true
 git rev-parse -q --verify MERGE_HEAD >/dev/null ||
   die "git could not start the merge; run 'git merge $NEW' to see why."
 
-# Files that belong to LocalLeaf keep LocalLeaf's version, whatever Overleaf
+# Files that belong to Onleaf keep Onleaf's version, whatever Overleaf
 # did to its own file of the same name.
 while IFS= read -r path; do
   [ -n "$path" ] || continue
@@ -132,11 +132,11 @@ git add "$MANIFEST"
 
 CONFLICTS="$(git diff --name-only --diff-filter=U)"
 if [ -n "$CONFLICTS" ]; then
-  printf '\nThese files changed both in Overleaf and in LocalLeaf:\n\n'
+  printf '\nThese files changed both in Overleaf and in Onleaf:\n\n'
   printf '%s\n' "$CONFLICTS" | sed 's/^/  /'
   cat <<EOF
 
-Resolve them (LocalLeaf only adds lines to .gitignore: keep both sides), then:
+Resolve them (Onleaf only adds lines to .gitignore: keep both sides), then:
 
   git add <the files>
   node desktop/scripts/check-upstream.js
@@ -149,21 +149,21 @@ fi
 
 step "Checking the merged tree"
 if node desktop/scripts/check-upstream.js; then
-  git commit --quiet -m "Merge Overleaf $NEW_SHORT ($NEW_DATE) into LocalLeaf"
+  git commit --quiet -m "Merge Overleaf $NEW_SHORT ($NEW_DATE) into Onleaf"
   cat <<EOF
 
 Merged and committed. Now make sure the app still works:
 
   ./build.sh
   (cd desktop && npm test)
-  LOCALLEAF_DEBUG=1 desktop/dist/LocalLeaf.app/Contents/MacOS/LocalLeaf   # logs requests the backend does not handle
+  LOCALLEAF_DEBUG=1 desktop/dist/Onleaf.app/Contents/MacOS/Onleaf   # logs requests the backend does not handle
 
 desktop/UPGRADING.md lists what to look at.
 EOF
 else
   cat <<EOF
 
-The merge is staged but NOT committed: LocalLeaf has to be adapted first.
+The merge is staged but NOT committed: Onleaf has to be adapted first.
 Fix what is listed above (desktop/UPGRADING.md explains each kind), run
 
   node desktop/scripts/check-upstream.js

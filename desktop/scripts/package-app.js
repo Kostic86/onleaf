@@ -92,6 +92,8 @@ async function main() {
     // Plain files instead of an asar archive: easy to inspect and patch.
     asar: false,
     prune: false,
+    // node-pty has a folder for each kind of Mac; both go into both halves.
+    osxUniversal: { x64ArchFiles: "**/node-pty/prebuilds/**" },
     overwrite: true,
     quiet: true,
     darwinDarkModeSupport: true,

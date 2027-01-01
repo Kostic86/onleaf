@@ -1,4 +1,5 @@
 "use strict";
+const { logFile } = require("./util/log");
 const Path = require("node:path");
 const { app, BrowserWindow, Menu, shell } = require("electron");
 const { APP_NAME } = require("./server/html");
@@ -122,6 +123,26 @@ function buildMenu(desktop) {
             if (session) shell.openPath(session.rootPath);
           },
         },
+        {
+          label: desktop.live.t("sync-now"),
+          accelerator: "CmdOrCtrl+Shift+S",
+          enabled: hasEditor && desktop.overleaf.hasKey,
+          click: () => {
+            const win = editorWindow();
+            const session = desktop.getSession(win?.localleafProjectId);
+            if (session) desktop.overleaf.syncFolder(session.rootPath, { win });
+          },
+        },
+        {
+          label: desktop.live.t("sign-out"),
+          visible: desktop.live.signedIn,
+          click: async () => {
+            await desktop.live.signOut();
+            for (const win of BrowserWindow.getAllWindows()) {
+              if (win.localleafRole === "welcome") win.webContents.reload();
+            }
+          },
+        },
         { type: "separator" },
         // ⌘W closes the editor's current tab, as in VS Code; the window has
         // ⇧⌘W, as in Safari and VS Code.
@@ -181,6 +202,11 @@ function buildMenu(desktop) {
           label: "About the Overleaf Project (opens browser)",
           click: () =>
             shell.openExternal("https://github.com/overleaf/overleaf"),
+        },
+        { type: "separator" },
+        {
+          label: "Show Log (for reporting a problem)",
+          click: () => logFile() && shell.showItemInFolder(logFile()),
         },
         ...(isMac ? [] : [{ type: "separator" }, { role: "about" }]),
       ],

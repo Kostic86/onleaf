@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Onleaf app icon: a switch that is on, with a leaf. Original artwork for this project. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="100 100 824 824">
+  <defs>
+    
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17C574"/>
+      <stop offset="1" stop-color="#0FA55F"/>
+    </linearGradient>
+  </defs>
+  <!-- macOS icon grid: 824px rounded square centred on a 1024px canvas -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)"/>
+  <rect x="196" y="328" width="632" height="368" rx="184" fill="#fff"/>
+  <circle cx="644" cy="512" r="150" fill="#0B3B2A"/>
+  <g transform="translate(640 512) rotate(38) scale(.42)">
+    <path d="M0 250 C-190 130 -180 -110 0 -260 C180 -110 190 130 0 250 Z" fill="#7CF0B0"/>
+    <path d="M0 310 V-110" fill="none" stroke="#0B3B2A" stroke-width="40" stroke-linecap="round"/>
+  </g>
+</svg>

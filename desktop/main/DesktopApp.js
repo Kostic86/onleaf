@@ -1,12 +1,15 @@
 "use strict";
 const fs = require("node:fs");
 const Path = require("node:path");
+const { createHash } = require("node:crypto");
 const {
   app,
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   nativeTheme,
+  powerMonitor,
   protocol,
   session: electronSession,
   shell,
@@ -27,6 +30,13 @@ const {
 } = require("./server/html");
 const { serveFile, safeJoin, notFound, text } = require("./server/http");
 const { buildMenu } = require("./Menu");
+const { addContextMenu } = require("./util/contextMenu");
+const { SyncController } = require("./sync/SyncController");
+const { errorLine } = require("./sync/reports");
+const { log, startLog } = require("./util/log");
+const { AiPanel } = require("./ai/AiPanel");
+const { LiveController } = require("./live/LiveController");
+const { ProjectSync } = require("./sync/ProjectSync");
 
 const SCHEME = "localleaf";
 const ORIGIN = `${SCHEME}://app`;
@@ -45,6 +55,14 @@ const TITLE_BAR_HEIGHT = 40;
 
 const PROJECT_URL_RE =
   /^\/project\/([0-9a-f]{24})(?:\/(detached|detacher))?\/?$/;
+/** Only these have the bridge to the main process; no file of a project. */
+function isAppPage(address) {
+  const url = URL.parse(address);
+  if (!url || `${url.protocol}//${url.host}` !== ORIGIN) return false;
+  return (
+    /^\/project\/?$/.test(url.pathname) || PROJECT_URL_RE.test(url.pathname)
+  );
+}
 // Content-hashed files emitted by webpack never change.
 const HASHED_ASSET_RE = /[-.][0-9a-f]{16,}\.[a-z0-9.]+$/;
 
@@ -83,6 +101,16 @@ class DesktopApp {
     this.manifest = {};
     this.config = {};
     this.pendingOpens = new Map();
+    /** Folders that are being closed: their last words are still on the way. */
+    this.closing = new Map();
+    startLog(app.getPath("logs"), app.getVersion());
+    app.on("web-contents-created", (_event, contents) =>
+      addContextMenu(contents, Menu),
+    );
+    process.on("unhandledRejection", (error) => log("unhandled", error));
+    this.ai = new AiPanel(this);
+    this.live = new LiveController(this);
+    this.overleaf = new SyncController(this);
   }
 
   // ------------------------------------------------------------------ startup
@@ -96,6 +124,34 @@ class DesktopApp {
     this._registerIpc();
     this.refreshMenu();
     this.applyNativeTheme();
+    // A server may ask for a certificate: never hand one over by itself, it
+    // would tell name and e-mail address.
+    app.on(
+      "select-client-certificate",
+      (event, _contents, _url, _list, done) => {
+        event.preventDefault();
+        done();
+      },
+    );
+    let flushed = false;
+    // Shutting down waits only as long as it takes to save the last words.
+    let limitMs = 8000;
+    powerMonitor.on("shutdown", (event) => {
+      event.preventDefault();
+      limitMs = 3000;
+      app.quit();
+    });
+    app.on("before-quit", (event) => {
+      const needed = this.overleaf.needsFlush || this.live.open.size > 0;
+      if (flushed || !needed) return;
+      event.preventDefault();
+      const last = this.live.stopAll().then(() => this.overleaf.flush());
+      const limit = new Promise((done) => setTimeout(done, limitMs));
+      void Promise.race([last, limit]).finally(() => {
+        flushed = true;
+        app.quit();
+      });
+    });
   }
 
   /**
@@ -133,7 +189,10 @@ class DesktopApp {
     }
   }
 
-  /** The app is offline by design: no request ever leaves the machine. */
+  /**
+   * No page can reach the network. Only the main process talks to the
+   * Overleaf server (sync/OverleafClient.js).
+   */
   _lockDownSession(ses) {
     ses.webRequest.onBeforeRequest(
       {
@@ -224,10 +283,10 @@ class DesktopApp {
   _guardWebContents(webContents) {
     // Links leaving the app open in the default browser.
     webContents.on("will-navigate", (event, url) => {
-      if (!url.startsWith(ORIGIN + "/")) {
-        event.preventDefault();
-        this._openExternal(url);
-      }
+      if (isAppPage(url)) return;
+      event.preventDefault();
+      if (url.startsWith(ORIGIN + "/")) webContents.downloadURL(url);
+      else this._openExternal(url);
     });
     webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith(ORIGIN + "/")) {
@@ -349,9 +408,22 @@ class DesktopApp {
 
   _releaseProject(projectId, win) {
     if (this.projectWindows.get(projectId) !== win) return;
+    this.ai.close(win);
     this.projectWindows.delete(projectId);
     const session = this.sessions.get(projectId);
     this.sessions.delete(projectId);
+    if (session) {
+      // First the live page's last words, then the folder.
+      const { rootPath } = session;
+      const closing = this.live.stop(rootPath).finally(() => {
+        this.overleaf.stopAuto(rootPath);
+        if (this.closing.get(rootPath) === closing) {
+          this.closing.delete(rootPath);
+        }
+      });
+      this.closing.set(rootPath, closing);
+      closing.catch(() => {});
+    }
     session?.close().catch(() => {});
   }
 
@@ -374,7 +446,8 @@ class DesktopApp {
   /**
    * Open a folder as a project, in `win` if given (when it shows the welcome
    * page), otherwise in a new window. A folder that is already open is
-   * brought to the front.
+   * brought to the front. A folder of an Overleaf project is
+   * kept in sync from then on.
    */
   async openFolder(folderPath, { win } = {}) {
     let rootPath;
@@ -408,10 +481,16 @@ class DesktopApp {
     }
 
     const opening = (async () => {
+      await this.closing.get(rootPath)?.catch(() => {});
       const session = new ProjectSession({
         rootPath,
         appState: this.appState,
         trash: (absPath) => shell.trashItem(absPath),
+        compileRules: {
+          // A synced project can be changed by others.
+          onlyOnRequest: ProjectSync.readLink(rootPath) !== null,
+          approveRc: (path, content) => this._approveRc(path, content),
+        },
       });
       session.on("save-error", ({ path, error }) => {
         dialog.showErrorBox(
@@ -442,8 +521,19 @@ class DesktopApp {
         this._trackWindow(target);
       }
       this.projectWindows.set(projectId, target);
-      await target.loadURL(`${ORIGIN}/project/${projectId}`);
+      // Not the end of loading: it may never come, or as an error although
+      // the page is there, and without this the folder stays on its own.
+      const there = new Promise((done) =>
+        target.webContents.once("did-navigate", done),
+      );
+      const loaded = target
+        .loadURL(`${ORIGIN}/project/${projectId}`)
+        .catch((error) => log("page", error));
+      await Promise.race([there, loaded]);
+      if (target.isDestroyed()) return false;
       this.refreshMenu();
+      this.overleaf.startAuto(rootPath);
+      this.live.start(rootPath, target);
       if (session.tree.truncated) {
         dialog.showMessageBox(target, {
           type: "warning",
@@ -460,6 +550,37 @@ class DesktopApp {
     } finally {
       this.pendingOpens.delete(projectId);
     }
+  }
+
+  /** Ask once for each text of a project's latexmkrc; a no holds until quit. */
+  async _approveRc(path, content) {
+    const id = createHash("sha256").update(path).update("\0").update(content);
+    const hash = id.digest("hex");
+    const approved = this.appState.store.get("approvedRcs") || [];
+    if (approved.includes(hash)) return true;
+    this.refusedRcs ??= new Set();
+    if (this.refusedRcs.has(hash)) return false;
+    const t = (key, values) => this.live.t(key, values);
+    const text = content.toString("utf8");
+    const { response } = await dialog.showMessageBox({
+      type: "warning",
+      message: t("rc-question", { name: Path.basename(path) }),
+      detail: t("rc-question-detail", {
+        text:
+          text.length > 1500
+            ? `${text.slice(0, 1500)}\n…\n\n${t("rc-question-more", { count: text.length - 1500 })}`
+            : text,
+      }),
+      buttons: [t("rc-ignore"), t("rc-allow")],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response !== 1) {
+      this.refusedRcs.add(hash);
+      return false;
+    }
+    this.appState.store.set("approvedRcs", [...approved, hash]);
+    return true;
   }
 
   reloadAllWindows() {
@@ -566,8 +687,8 @@ class DesktopApp {
     };
     // Only our own pages may talk to the backend.
     const trusted = (event) => {
-      const url = event.senderFrame?.url || "";
-      return url.startsWith(ORIGIN + "/");
+      const frame = event.senderFrame;
+      return Boolean(frame) && frame.parent === null && isAppPage(frame.url);
     };
     const handle = (channel, handler) => {
       ipcMain.handle(channel, async (event, ...args) => {
@@ -575,6 +696,8 @@ class DesktopApp {
         return await handler(event, ...args);
       });
     };
+
+    handle("ai:toggle", (event) => this.ai.toggle(windowOf(event)));
 
     handle("socket:connect", (event, projectId) => {
       const session = this.sessions.get(projectId);
@@ -595,6 +718,9 @@ class DesktopApp {
     handle("socket:emit", async (event, eventName, args) => {
       const client = this.socketClients.get(event.sender.id);
       if (!client) return [{ message: "not connected" }];
+      if (eventName === "applyOtUpdate") {
+        this.live.noteTyping(client.session.rootPath);
+      }
       return await client.session.handleSocketEvent(
         client.clientId,
         String(eventName),
@@ -643,6 +769,52 @@ class DesktopApp {
       this.appState.store.set("texBinDir", "");
       resetTexCache();
       return this.texStatus();
+    });
+    // An error reaches the page as { error }: Electron would wrap the text.
+    const handleOverleaf = (name, handler) =>
+      handle(`overleaf:${name}`, async (event, ...args) => {
+        try {
+          return { value: await handler(event, ...args) };
+        } catch (error) {
+          const { host } = this.live.status().server ?? {};
+          const t = (key, values) => this.live.t(key, values);
+          return { error: errorLine(t, error, host) };
+        }
+      });
+    handleOverleaf("status", () => this.live.status());
+    handleOverleaf("set-server", (_event, address) =>
+      this.live.setServer(String(address)),
+    );
+    handleOverleaf("forget-server", () => this.live.forgetServer());
+    handleOverleaf("sign-in", (event) => this.live.signIn(windowOf(event)));
+    handleOverleaf("sign-out", () => this.live.signOut());
+    handleOverleaf("projects", () => this.live.listProjects());
+    handleOverleaf("mode", (event) => {
+      const session = sessionOf(event);
+      return this.live.modeOf(session?.rootPath);
+    });
+    handleOverleaf("set-offline", (event, offline) => {
+      const session = sessionOf(event);
+      if (session)
+        void this.live.setOffline(session.rootPath, Boolean(offline));
+    });
+    handleOverleaf("open", (event, projectId) =>
+      this.live.openProject(String(projectId), windowOf(event)),
+    );
+    handleOverleaf("folder-state", (event) => {
+      const session = sessionOf(event);
+      return session ? this.overleaf.folderState(session.rootPath) : null;
+    });
+    handleOverleaf("set-paused", (event, paused) => {
+      const session = sessionOf(event);
+      if (session) this.overleaf.setPaused(session.rootPath, Boolean(paused));
+    });
+    handleOverleaf("sync", (event) => {
+      const session = sessionOf(event);
+      if (!session) return false;
+      return this.overleaf.syncFolder(session.rootPath, {
+        win: windowOf(event),
+      });
     });
     handle("app:get-info", () => ({
       name: APP_NAME,
@@ -708,7 +880,7 @@ class DesktopApp {
           );
         }
         if (pathname === "/socket.io/socket.io.js") {
-          return await serveFile(SOCKET_SHIM, request);
+          return await serveFile(SOCKET_SHIM, request, { own: true });
         }
       }
 
@@ -723,6 +895,7 @@ class DesktopApp {
           fs.statSync(absPath).isFile()
         ) {
           return await serveFile(absPath, request, {
+            own: true,
             immutable: HASHED_ASSET_RE.test(pathname),
           });
         }

@@ -1,7 +1,8 @@
-LocalLeaf
-=========
+Onleaf
+======
 
-LocalLeaf is a modified version of Overleaf Community Edition.
+Onleaf is a modified version of LocalLeaf, which is a modified version of
+Overleaf Community Edition.
 
 Original work
 -------------
@@ -17,20 +18,30 @@ Original work
 Modifications
 -------------
 
-  LocalLeaf turns the Overleaf editor into an offline macOS application for a
-  single user who works in a local folder. The modifications were first
-  published in November 2026 at https://github.com/HaiXuan-Lin/LocalLeaf and
-  are licensed under the same GNU Affero General Public License, version 3.
+  LocalLeaf turned the Overleaf editor into an offline macOS application for a
+  single user who works in a local folder. It was first published by H.X. Lin
+  in November 2026 at https://github.com/HaiXuan-Lin/LocalLeaf.
 
   Added by LocalLeaf:
     desktop/                         local backend, packaging, tests, documents
     services/web/modules/desktop/    front-end module for the desktop app
     build.sh, install.sh             build and installation scripts
-    NOTICE, CITATION.cff             this notice and citation data
 
-  Changed by LocalLeaf:
-    README.md                        replaced by LocalLeaf's README
-    .gitignore                       lines appended
+  Onleaf is a fork of LocalLeaf by Konstantin Aal, since December 2026.
+
+  Added by Onleaf:
+    desktop/main/live/               the live editor of an Overleaf server and
+                                     the switch between it and the local one
+    desktop/main/sync/               sync with a server that runs overleaf-mcp
+    desktop/main/tools/              the tools of overleaf-mcp as buttons
+    desktop/main/ai/                 the panel for AI tools
+    desktop/main/project/sandbox.js  LaTeX without network and other files
+    and the parts of the interface and the tests that belong to them
+
+  Changed: README.md (replaced), .gitignore (lines appended).
+
+  All modifications are licensed under the same GNU Affero General Public
+  License, version 3.
 
   No other file of Overleaf is modified in the source tree. When the app is
   built, the front-end modules listed in
@@ -42,7 +53,7 @@ Modifications
 Trademarks
 ----------
 
-  "Overleaf" is a trademark of its owner. LocalLeaf is an independent project
+  "Overleaf" is a trademark of its owner. Onleaf is an independent project
   and is not affiliated with, endorsed by or supported by Overleaf. Overleaf's
   name is used only to identify the original work; its logos are not used by
   the application.

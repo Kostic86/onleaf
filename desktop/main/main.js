@@ -10,9 +10,14 @@ if (process.env.LOCALLEAF_USER_DATA) {
 
 const { DesktopApp, registerScheme } = require("./DesktopApp");
 const { APP_NAME } = require("./server/html");
+const { takeOver } = require("./util/formerName");
 
 registerScheme();
 app.setName(APP_NAME);
+if (!process.env.LOCALLEAF_USER_DATA) {
+  const folder = app.getPath("userData");
+  takeOver(folder, Path.join(Path.dirname(folder), "LocalLeaf"));
+}
 app.setAboutPanelOptions({
   applicationName: APP_NAME,
   applicationVersion: app.getVersion(),
@@ -22,7 +27,7 @@ app.setAboutPanelOptions({
     "Based on Overleaf, © Overleaf and contributors. Licensed under the GNU AGPL v3.",
 });
 
-/** Folders named on the command line: `LocalLeaf path/to/project`. */
+/** Folders named on the command line: `Onleaf path/to/project`. */
 function foldersFromArgv(argv, cwd = process.cwd()) {
   // argv[0] is the executable. When run from source (`electron <app dir>`),
   // the first non-option argument is the app itself.

@@ -21,10 +21,8 @@ const { resolveTexEnvironment } = require("../main/project/TexEnvironment");
 const Synctex = require("../main/project/Synctex");
 const FileTypes = require("../main/project/FileTypes");
 const { handleApiRequest } = require("../main/server/Api");
-const {
-  renderEditorPage,
-  renderWelcomePage,
-} = require("../main/server/html");
+const { serveFile } = require("../main/server/http");
+const { renderEditorPage, renderWelcomePage } = require("../main/server/html");
 const otText = require("../main/util/vendor").requireVendored(
   "sharejs/text.js",
 );
@@ -224,6 +222,54 @@ describe("project tree", () => {
     fs.rmSync(Path.join(projectDir, "watched.tex"));
     await waitFor(() => events.find((e) => e.name === "removeEntity"));
     assert.ok(session.tree.findByPath("watched.tex") === null);
+  });
+});
+
+describe("links that lead out of the project", () => {
+  test("are not shown, and nothing is written through them", async () => {
+    const { root, projectDir, appState } = makeProject();
+    const outside = Path.join(root, "outside.tex");
+    fs.writeFileSync(outside, "mine");
+    fs.symlinkSync(outside, Path.join(projectDir, "out.tex"));
+    fs.symlinkSync(root, Path.join(projectDir, "folder"));
+    fs.symlinkSync(
+      Path.join(projectDir, "main.tex"),
+      Path.join(projectDir, "inside.tex"),
+    );
+    const session = new ProjectSession({
+      rootPath: projectDir,
+      appState,
+      trash: async () => {},
+    });
+    await session.open();
+    try {
+      assert.equal(session.tree.findByPath("out.tex"), null);
+      assert.equal(session.tree.findByPath("folder"), null);
+      assert.ok(session.tree.findByPath("inside.tex"));
+      await assert.rejects(
+        session.tree.writeUploadedFile(
+          session.tree.root.id,
+          "out.tex",
+          Buffer.from("new"),
+        ),
+      );
+      assert.equal(fs.readFileSync(outside, "utf8"), "mine");
+    } finally {
+      await session.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a file of a project is no page of the app", async () => {
+    const { root, projectDir } = makeProject();
+    const file = Path.join(projectDir, "evil.html");
+    fs.writeFileSync(file, "<script>steal()</script>");
+    const request = new Request("http://x/");
+    const foreign = await serveFile(file, request);
+    assert.match(foreign.headers.get("Content-Security-Policy"), /^sandbox;/);
+    const own = await serveFile(file, request, { own: true });
+    assert.equal(own.headers.get("Content-Security-Policy"), null);
+    fs.rmSync(root, { recursive: true, force: true });
   });
 });
 
@@ -720,14 +766,18 @@ describe("compile and synctex (needs a TeX installation)", async () => {
     { skip },
     async () => {
       const { session, projectDir } = ctx;
-      const tex = "\\documentclass{article}\n\\begin{document}\nOther\n\\end{document}\n";
+      const tex =
+        "\\documentclass{article}\n\\begin{document}\nOther\n\\end{document}\n";
       fs.writeFileSync(Path.join(projectDir, "other.tex"), tex);
       await session.tree.rescan();
       const other = session.tree.findByPath("other.tex");
       const main = session.tree.findByPath("main.tex");
 
       // no earlier PDF of other.tex: a real compile
-      const first = await session.compile({ rootDocId: other.id, preview: true });
+      const first = await session.compile({
+        rootDocId: other.id,
+        preview: true,
+      });
       assert.equal(first.status, "success");
       assert.equal(first.desktopPreview, undefined);
       assert.ok(first.outputFiles.some((file) => file.path === "output.log"));
@@ -735,17 +785,26 @@ describe("compile and synctex (needs a TeX installation)", async () => {
       // back to main.tex, whose PDF is in build/: shown as it is, no compile
       const mainPdf = Path.join(projectDir, "build", "main.pdf");
       const mtime = fs.statSync(mainPdf).mtimeMs;
-      const preview = await session.compile({ rootDocId: main.id, preview: true });
+      const preview = await session.compile({
+        rootDocId: main.id,
+        preview: true,
+      });
       assert.equal(preview.status, "success");
       assert.equal(preview.desktopPreview, true);
       assert.deepEqual(
         preview.outputFiles.map((file) => [file.path, file.desktopPreview]),
         [["output.pdf", true]],
       );
-      const shown = session.compiler.outputFilePath(preview.buildId, "output.pdf");
+      const shown = session.compiler.outputFilePath(
+        preview.buildId,
+        "output.pdf",
+      );
       assert.deepEqual(fs.readFileSync(shown), fs.readFileSync(mainPdf));
       assert.equal(fs.statSync(mainPdf).mtimeMs, mtime);
-      assert.equal(session.compiler.synctexTarget(preview.buildId).pdfPath, mainPdf);
+      assert.equal(
+        session.compiler.synctexTarget(preview.buildId).pdfPath,
+        mainPdf,
+      );
 
       // the editor then asks again for the same file: now it compiles
       const real = await session.compile({ rootDocId: main.id, preview: true });

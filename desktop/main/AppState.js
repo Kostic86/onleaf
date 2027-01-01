@@ -49,7 +49,7 @@ class AppState {
       recentFolders: [],
       learnedWords: [],
       inactiveTutorials: [],
-      language: "en",
+      language: "",
       texBinDir: "",
       compileTimeout: 0,
       // show the build/ folders that compiles write into (no UI; for debugging)

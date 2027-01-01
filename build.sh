@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the LocalLeaf desktop app (desktop/dist/LocalLeaf.app) from source.
+# Build the Onleaf desktop app (desktop/dist/Onleaf.app) from source.
 #
 #   ./build.sh                 build for this Mac
 #   ./build.sh --help          all options
@@ -149,9 +149,9 @@ fi
 echo "node $(node --version) ($(command -v node))"
 
 # After merging a newer Overleaf: stop here, with a readable list, if
-# something LocalLeaf replaces, reuses or extends is gone or has changed shape.
+# something Onleaf replaces, reuses or extends is gone or has changed shape.
 node "$DESKTOP_DIR/scripts/check-upstream.js" --quiet ||
-  die "LocalLeaf has to be adapted to this version of Overleaf first (desktop/UPGRADING.md)."
+  die "Onleaf has to be adapted to this version of Overleaf first (desktop/UPGRADING.md)."
 
 # ---------------------------------------------------------------------- Yarn
 

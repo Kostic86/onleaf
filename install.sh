@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Install the LocalLeaf desktop app built by ./build.sh into /Applications.
+# Install the Onleaf desktop app built by ./build.sh into /Applications.
 #
 #   ./install.sh               install (builds first if needed)
 #   ./install.sh --help        all options

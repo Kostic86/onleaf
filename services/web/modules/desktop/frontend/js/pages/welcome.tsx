@@ -5,7 +5,9 @@ import { createRoot } from "react-dom/client";
 import OLButton from "@/shared/components/ol/ol-button";
 import MaterialIcon from "@/shared/components/material-icon";
 import getMeta from "@/utils/meta";
-import { getBridge, isMac, RecentFolder, TexStatus } from "../bridge";
+import { getBridge, RecentFolder, TexStatus } from "../bridge";
+import OverleafProjects from "../components/overleaf-projects";
+import { useStrings } from "../strings";
 import "../../stylesheets/desktop.scss";
 
 function prettyPath(path: string) {
@@ -32,6 +34,7 @@ function useTheme() {
 function Welcome() {
   useTheme();
   const bridge = getBridge();
+  const t = useStrings();
   const { appName } = getMeta("ol-ExposedSettings");
   const [recent, setRecent] = useState<RecentFolder[]>([]);
   const [tex, setTex] = useState<TexStatus | null>(null);
@@ -65,23 +68,26 @@ function Welcome() {
     <div className="desktop-welcome-page">
       <div className="desktop-welcome-card">
         <h1 className="desktop-welcome-title">{appName}</h1>
-        <p className="desktop-welcome-tagline">
-          Write LaTeX in a folder on this computer. Nothing is uploaded.
-        </p>
+        <p className="desktop-welcome-tagline">{t("welcome-tagline")}</p>
+
+        <OverleafProjects />
 
         <OLButton
-          variant="primary"
+          className="desktop-welcome-open"
+          variant="secondary"
           size="lg"
           leadingIcon="folder_open"
           disabled={opening}
           onClick={() => open(() => bridge?.openFolderDialog())}
         >
-          Open Folder…
+          {t("open-folder")}
         </OLButton>
 
         {recent.length > 0 && (
           <>
-            <h2 className="desktop-welcome-section-title">Recent folders</h2>
+            <h2 className="desktop-welcome-section-title">
+              {t("recent-folders")}
+            </h2>
             <ul className="desktop-recent-list">
               {recent.map((folder) => (
                 <li
@@ -95,11 +101,7 @@ function Welcome() {
                   <button
                     className="desktop-recent-open"
                     disabled={opening || !folder.exists}
-                    title={
-                      folder.exists
-                        ? folder.path
-                        : "This folder no longer exists"
-                    }
+                    title={folder.exists ? folder.path : t("folder-missing")}
                     onClick={() => open(() => bridge?.openFolder(folder.path))}
                   >
                     <MaterialIcon type="folder" />
@@ -112,14 +114,14 @@ function Welcome() {
                   </button>
                   <button
                     className="desktop-recent-remove"
-                    title="Remove from this list"
+                    title={t("remove-recent")}
                     onClick={() =>
                       bridge?.removeRecentFolder(folder.path).then(refresh)
                     }
                   >
                     <MaterialIcon
                       type="close"
-                      accessibilityLabel="Remove from this list"
+                      accessibilityLabel={t("remove-recent")}
                     />
                   </button>
                 </li>
@@ -137,32 +139,20 @@ function Welcome() {
             }
           >
             <MaterialIcon type={tex.latexmk ? "check_circle" : "warning"} />
-            {tex.latexmk ? (
-              <span>
-                TeX found: <code>{prettyPath(tex.latexmk)}</code>
-              </span>
-            ) : (
-              <span>
-                No TeX distribution found. {appName} compiles with the TeX Live
-                or MacTeX installed on this computer.
-              </span>
-            )}
+            <span>
+              {tex.latexmk
+                ? t("tex-found", { path: prettyPath(tex.latexmk) })
+                : t("tex-missing")}
+            </span>
             <span className="desktop-tex-status-spacer" />
             <OLButton
               variant="secondary"
               size="sm"
               onClick={() => bridge?.chooseTexDirectory().then(setTex)}
             >
-              {tex.latexmk ? "Change…" : "Locate…"}
+              {t(tex.latexmk ? "tex-change" : "tex-locate")}
             </OLButton>
           </div>
-        )}
-
-        {!bridge && (
-          <p className="desktop-tex-status desktop-tex-status-missing">
-            This page only works inside the {appName} app
-            {isMac() ? "" : " window"}.
-          </p>
         )}
       </div>
     </div>

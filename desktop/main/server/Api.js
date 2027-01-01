@@ -248,6 +248,7 @@ route("POST", "/project/:projectId/compile", async ({ session, request }) => {
     // Switching to another main file shows its last PDF at once; the editor
     // then compiles it for real (Compiler._cachedPreview, compile-preview.tsx).
     preview: true,
+    automatic: new URL(request.url).searchParams.has("auto_compile"),
   });
   return json(result);
 });

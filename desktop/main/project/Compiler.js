@@ -1,11 +1,14 @@
 "use strict";
 const fs = require("node:fs");
+const os = require("node:os");
 const fsp = require("node:fs/promises");
 const Path = require("node:path");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
 const { resolveTexEnvironment } = require("./TexEnvironment");
 const FileTypes = require("./FileTypes");
+const { isInside } = require("../util/inside");
+const { locked, isSafeMainFile } = require("./sandbox");
 
 // Same mapping as Overleaf's CLSI service (services/clsi/app/js/LatexRunner.js)
 const COMPILER_FLAGS = {
@@ -45,6 +48,12 @@ const OUTPUT_EXTENSIONS = [
   "xdv",
   "dvi",
 ];
+
+/** A result of TeX; links in the project could lead anywhere. */
+function isPlainFile(rootPath, path) {
+  const stat = fs.lstatSync(path, { throwIfNoEntry: false });
+  return Boolean(stat?.isFile()) && isInside(rootPath, path);
+}
 
 function newBuildId() {
   return `${Date.now().toString(16)}-${crypto.randomBytes(8).toString("hex")}`;
@@ -122,6 +131,7 @@ class Compiler {
     draft = false,
     stopOnFirstError = false,
     preview = false,
+    automatic = false,
   }) {
     if (this.running) {
       return this._response("compile-in-progress", null, []);
@@ -172,8 +182,28 @@ class Compiler {
     const isOtherDocument =
       !previous || previous.rootDir !== rootDir || previous.base !== base;
     if (preview && isOtherDocument) {
-      const response = await this._cachedPreview(build, startedAt);
+      // The editor compiles by itself after a preview.
+      const followUp = !(automatic && settings.onlyOnRequest);
+      const response = await this._cachedPreview(build, startedAt, followUp);
       if (response) return response;
+    }
+
+    if (automatic && settings.onlyOnRequest) {
+      // Somebody else can change this project: nothing of it runs before the
+      // user asks for it.
+      return this._response("autocompile-backoff", build, [], startedAt);
+    }
+
+    if (!isSafeMainFile(rootFile)) {
+      return await fail(
+        "failure",
+        [
+          "! The name of the main document is not usable.",
+          "",
+          "Rename the file: its name must not start with - and must not",
+          'contain any of ` $ ; & | < > " \\',
+        ].join("\n"),
+      );
     }
 
     const compilerFlag =
@@ -223,6 +253,7 @@ class Compiler {
       // latexmk does not notice that the pre-code changed: force a run.
       args.push("-g");
     }
+    args.push(...(await this._configuration(rootDir, buildDir, settings)));
     args.push(compilerFlag, rootFile);
 
     const timeoutSeconds =
@@ -230,7 +261,13 @@ class Compiler {
         ? Number(settings.compileTimeout)
         : DEFAULT_TIMEOUT_SECONDS;
 
-    const result = await this._run(tex, args, rootDir, timeoutSeconds * 1000);
+    const result = await this._run(
+      tex,
+      args,
+      rootDir,
+      timeoutSeconds * 1000,
+      buildDir,
+    );
     this.lastCompileWasDraft = draft;
 
     await fsp.writeFile(Path.join(buildDir, "output.stdout"), result.stdout);
@@ -253,7 +290,7 @@ class Compiler {
     for (const extension of OUTPUT_EXTENSIONS) {
       const source = Path.join(outDir, `${base}.${extension}`);
       if (extension === "pdf" && !pdfIsCurrent) continue;
-      if (!fs.existsSync(source)) continue;
+      if (!isPlainFile(this.tree.rootPath, source)) continue; // a link could lead anywhere
       const name = `output.${extension}`;
       if (extension === "pdf" || extension === "log") {
         // Snapshot these two: the next compile rewrites them in place.
@@ -394,7 +431,37 @@ class Compiler {
 
   // -------------------------------------------------------------- internals
 
-  _run(tex, args, cwd, timeoutMs) {
+  /**
+   * A latexmkrc is a Perl program that runs with all rights of the user. The
+   * user's own one counts as always; one in the project, which may come from
+   * somebody else, only after a yes to exactly this text.
+   */
+  async _configuration(rootDir, buildDir, settings) {
+    const args = ["-norc"];
+    const own = ["~/.latexmkrc", "~/.config/latexmk/latexmkrc"]
+      .map((path) => path.replace("~", os.homedir()))
+      .find((path) => fs.existsSync(path));
+    if (own) args.push("-r", own);
+    for (const name of ["latexmkrc", ".latexmkrc"]) {
+      let content;
+      try {
+        content = await fsp.readFile(Path.join(rootDir, name));
+      } catch {
+        continue;
+      }
+      if (await settings.approveRc?.(Path.join(rootDir, name), content)) {
+        // Exactly the text that was shown: a sync may replace the file while
+        // the question is open.
+        const approved = Path.join(buildDir, "approved-latexmkrc");
+        await fsp.writeFile(approved, content);
+        args.push("-r", approved);
+      }
+      break; // latexmk reads only the first one as well
+    }
+    return args;
+  }
+
+  _run(tex, args, cwd, timeoutMs, buildDir) {
     return new Promise((resolve) => {
       const result = {
         code: null,
@@ -406,9 +473,23 @@ class Compiler {
       };
       let child;
       try {
-        child = spawn(tex.latexmk, args, {
+        const command = locked(
+          tex.latexmk,
+          args,
+          { ...process.env, PATH: tex.PATH },
+          {
+            projectDir: this.tree.rootPath,
+            cacheDir: Path.join(
+              Path.dirname(Path.dirname(this.buildsDir)),
+              "TeX cache",
+              this.projectId,
+            ),
+            readable: [buildDir],
+          },
+        );
+        child = spawn(command.file, command.args, {
           cwd,
-          env: { ...process.env, PATH: tex.PATH },
+          env: command.env,
           detached: true,
           stdio: ["ignore", "pipe", "pipe"],
         });
@@ -455,12 +536,13 @@ class Compiler {
    * which replaces it. No log is included: the old one would show errors
    * that may be fixed by now. Null when there is no such PDF.
    */
-  async _cachedPreview(build, startedAt) {
+  async _cachedPreview(build, startedAt, followUp) {
     const source = Path.join(build.outDir, `${build.base}.pdf`);
     const copy = Path.join(build.dir, "output.pdf");
     try {
+      if (!isPlainFile(this.tree.rootPath, source)) return null;
       const stat = await fsp.stat(source);
-      if (!stat.isFile() || stat.size === 0) return null;
+      if (stat.size === 0) return null;
       // a snapshot, like a compiled PDF: the real compile rewrites the file
       await fsp.copyFile(source, copy, fs.constants.COPYFILE_FICLONE);
     } catch {
@@ -469,7 +551,7 @@ class Compiler {
     build.files.set("output.pdf", copy);
     this._pruneBuilds();
     const outputFiles = this._outputFiles(build).map((file) =>
-      file.path === "output.pdf" ? { ...file, desktopPreview: true } : file,
+      file.path === "output.pdf" ? { ...file, desktopPreview: followUp } : file,
     );
     return {
       ...this._response("success", build, outputFiles, startedAt),

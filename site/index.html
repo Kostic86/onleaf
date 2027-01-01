@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onleaf: Overleaf on your Mac, online and offline</title>
+<meta name="description" content="Free Mac app for your own Overleaf server. Write live with your co-authors, keep writing without internet, and let the app sync when you are back.">
+<link rel="canonical" href="https://onleaf.rky.sh/">
+<meta property="og:title" content="Overleaf on your Mac. Internet optional.">
+<meta property="og:description" content="Free Mac app for your own Overleaf server. Write live with your co-authors, keep writing without internet, and let the app sync when you are back.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://onleaf.rky.sh/">
+<meta property="og:image" content="https://onleaf.rky.sh/img/live.webp">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/LMSans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Language: ?lang=de, else the last choice, else the browser's
+  try {
+    var want = /[?&]lang=(de|en)/.exec(location.search)
+    var lang = (want && want[1]) || localStorage.getItem('lang') || navigator.language
+    document.documentElement.lang = /^de/i.test(lang) ? 'de' : 'en'
+  } catch (e) {}
+</script>
+<style>
+@font-face { font-family: LMS; src: url(fonts/LMSans-regular.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: LMS; src: url(fonts/LMSans-bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #141815); --ink: light-dark(#15201a, #e8ede9); --soft: light-dark(#52605a, #a5b0a9);
+  --rule: light-dark(#d3dbd6, #344039); --mark: light-dark(#0b7446, #6fe0a6); --code: light-dark(#eff4f1, #1f2722);
+  --live: #0b7446; --off: #2f3a85;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 20px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 19px/1.5 LMS, 'Latin Modern Sans', 'Helvetica Neue', Arial, sans-serif; overflow-x: clip; }
+html[lang=de] body [lang=en], html[lang=en] body [lang=de] { display: none; }
+a { color: var(--mark); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid #ffd34d; outline-offset: 3px; }
+h1, h2, h3, p, dl, dd, figure, ol, ul { margin: 0; }
+h1 { font-size: clamp(40px, 6.2vw, 78px); line-height: 1.02; font-weight: 400; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: clamp(29px, 3.6vw, 44px); line-height: 1.1; font-weight: 400; letter-spacing: -.01em; text-wrap: balance; max-width: 20em; }
+h3 { font-size: 21px; line-height: 1.3; }
+code { font: .8em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+button { font: inherit; cursor: pointer; }
+img { display: block; width: 100%; height: auto; }
+.wrap { max-width: 1180px; margin-inline: auto; padding-inline: max(20px, 4vw); }
+.small { font-size: 16px; }
+.nb { white-space: nowrap; }
+.soft { color: var(--soft); }
+
+.top { background: var(--live); color: #fff; overflow: hidden; transition: background-color .5s; }
+.top:has([aria-checked=false]) { background: var(--off); }
+.top a { color: #fff; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; padding-block: 18px; font-size: 18px; }
+nav b { margin-right: auto; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+nav b img { width: 38px; }
+nav a { text-decoration: none; padding-block: 8px; }
+nav a:hover { text-decoration: underline; }
+nav button { background: none; border: 1px solid #ffffff99; border-radius: 99px; color: #fff; padding: 5px 16px; min-height: 40px; }
+.hero { padding-top: clamp(24px, 4vw, 52px); }
+.hero > p { font-size: clamp(19px, 1.8vw, 23px); max-width: 33em; margin-top: 18px; }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 26px; }
+.go a { display: inline-flex; align-items: center; min-height: 50px; padding: 6px 26px; border-radius: 99px; background: #fff; color: #0a3d27; text-decoration: none; }
+.go a:hover { text-decoration: underline; }
+
+.flip { display: flex; align-items: center; gap: 18px; margin-top: clamp(34px, 5vw, 60px); font-size: clamp(20px, 2vw, 25px); }
+.flip button { flex: none; width: 124px; height: 68px; border: 0; border-radius: 99px; background: #fff; padding: 7px; display: flex; }
+.flip button i { width: 54px; height: 54px; border-radius: 50%; background: #0b3b2a; display: grid; place-items: center; transform: translateX(56px); transition: transform .35s cubic-bezier(.3, 1.3, .6, 1), background-color .35s; }
+.flip svg { width: 32px; transition: transform .35s; }
+.flip [aria-checked=false] i { transform: none; background: #1b2356; }
+.flip [aria-checked=false] svg { transform: rotate(-58deg); }
+.flip path:first-child { fill: #7cf0b0; transition: fill .35s; }
+.flip [aria-checked=false] path:first-child { fill: #b9c4ff; }
+.says { min-height: 3em; display: flex; align-items: center; }
+.top:has([aria-checked=true]) .is-off, .top:has([aria-checked=false]) .is-on { display: none; }
+.shot { position: relative; margin-top: 20px; border-radius: 12px 12px 0 0; overflow: hidden; box-shadow: 0 0 0 1px #00000026, 0 -8px 50px #00000040; }
+.shot img + img { position: absolute; inset: 0; opacity: 0; transition: opacity .45s; }
+.top:has([aria-checked=false]) .shot img + img { opacity: 1; }
+
+section { padding-block: clamp(50px, 7vw, 96px); }
+section + section { border-top: 1px solid var(--rule); }
+.lead { max-width: 35em; margin-top: 14px; font-size: 20px; }
+.trip { margin-top: 44px; display: grid; grid-template-columns: 1.1fr 1.3fr 1.1fr; list-style: none; padding: 0; }
+.trip li { padding: 26px 28px 0 0; border-top: 5px solid var(--mark); position: relative; }
+.trip li:nth-child(2) { border-top: 5px dashed light-dark(#3b4798, #9aa8ff); }
+.trip li::before { content: ''; position: absolute; top: -14px; left: 0; width: 23px; height: 23px; border-radius: 50%; background: var(--paper); border: 5px solid var(--mark); }
+.trip li:nth-child(2)::before { border-color: light-dark(#3b4798, #9aa8ff); }
+.trip p { margin-top: 6px; color: var(--soft); }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 40px 72px; align-items: start; }
+.two figure img { border: 1px solid var(--rule); border-radius: 12px; }
+figcaption { margin-top: 10px; }
+.can { margin-top: 30px; }
+.can > div { border-top: 1px solid var(--rule); padding-block: 15px 17px; }
+.can dt { font-weight: 700; }
+.can dd { color: var(--soft); }
+.steps { margin-top: 34px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 22px; max-width: 44em; }
+.steps li { counter-increment: s; padding-left: 52px; position: relative; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 34px; height: 34px; border-radius: 50%; background: var(--live); color: #fff; display: grid; place-items: center; font-size: 18px; }
+.honest { columns: 2; column-gap: 64px; margin-top: 28px; padding-left: 1.1em; }
+.honest li { break-inside: avoid; padding-bottom: 14px; }
+.honest li::marker { color: var(--mark); }
+footer { background: #0a3d27; color: #fff; padding-block: 36px 46px; }
+footer a { color: #fff; }
+footer p + p { margin-top: 10px; }
+@media (max-width: 860px) {
+  .two, .trip { grid-template-columns: minmax(0, 1fr); }
+  .trip { border-left: 0; gap: 34px; }
+  .honest { columns: 1; }
+  nav a { display: none; }
+  nav a.keep { display: inline; }
+  .shot { margin-inline: calc(-1 * max(20px, 4vw)); border-radius: 0; }
+  .shot img { width: 190%; max-width: none; margin-left: -90%; }
+  .shot img + img { inset: 0 auto auto 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <nav class="wrap">
+    <b><img src="img/icon.svg" alt="" width="38" height="38">Onleaf</b>
+    <a href="#install"><span lang="en">Install</span><span lang="de">Installieren</span></a>
+    <a href="#server"><span lang="en">Your server</span><span lang="de">Dein Server</span></a>
+    <a class="keep" href="https://github.com/Kostic86/onleaf">GitHub</a>
+    <button id="lang" type="button"><span lang="en">Deutsch</span><span lang="de">English</span></button>
+  </nav>
+  <div class="wrap hero">
+    <h1><span lang="en">Overleaf on your Mac. Internet optional.</span><span lang="de">Overleaf auf dem Mac. Auch ohne Internet.</span></h1>
+    <p><span lang="en">Onleaf is a free app for your own Overleaf server. You write live with your <span class="nb">co-authors</span>, and when the connection drops, you go on in the same text.</span><span lang="de">Onleaf ist eine kostenlose App für deinen eigenen Overleaf-Server. Du schreibst live mit deinen Mitautoren, und wenn die Verbindung abreißt, schreibst du im selben Text weiter.</span></p>
+    <div class="go">
+      <a href="https://github.com/Kostic86/onleaf/releases/latest"><span lang="en">Download for macOS</span><span lang="de">Für macOS laden</span></a>
+      <span class="small"><span lang="en">macOS 13 or later. Does not work with overleaf.com.</span><span lang="de">Ab macOS 13. Mit overleaf.com geht es nicht.</span></span>
+    </div>
+    <div class="flip">
+      <button id="net" type="button" role="switch" aria-checked="true" aria-labelledby="net-name"><i><svg viewBox="-200 -270 400 590" aria-hidden="true"><path d="M0 250C-190 130-180-110 0-260 180-110 190 130 0 250Z"/><path d="M0 310V-110" stroke="#0b3b2a" stroke-width="34" stroke-linecap="round"/></svg></i></button>
+      <span id="net-name" hidden>Internet</span>
+      <p class="says" aria-live="polite">
+        <span class="is-on"><span lang="en">Internet is on: this is your server's own editor. Switch it off.</span><span lang="de">Internet an: Das ist der Editor deines Servers. Schalte es aus.</span></span>
+        <span class="is-off"><span lang="en">Internet is off: same paper, now on your Mac. The PDF comes from your own LaTeX.</span><span lang="de">Internet aus: dasselbe Paper, jetzt auf deinem Mac. Das PDF macht dein eigenes LaTeX.</span></span>
+      </p>
+    </div>
+    <div class="shot">
+      <img src="img/live.webp" width="2000" height="1194" alt="Onleaf with the live Overleaf editor: a comment, a suggestion and the PDF of an example paper about paper boats">
+      <img src="img/offline.webp" width="2000" height="1194" alt="The same paper in Onleaf without internet, marked Offline">
+    </div>
+  </div>
+</header>
+
+<main>
+<section>
+  <div class="wrap">
+    <h2><span lang="en">One train ride with Onleaf</span><span lang="de">Eine Zugfahrt mit Onleaf</span></h2>
+    <ol class="trip">
+      <li>
+        <h3><span lang="en">At the station</span><span lang="de">Am Bahnhof</span></h3>
+        <p><span lang="en">You see your <span class="nb">co-authors</span> type. Comments and tracked changes work as in the browser, because it is the same editor.</span><span lang="de">Du siehst deine Mitautoren tippen. Kommentare und Vorschläge funktionieren wie im Browser, denn es ist derselbe Editor.</span></p>
+      </li>
+      <li>
+        <h3><span lang="en">In the tunnel</span><span lang="de">Im Tunnel</span></h3>
+        <p><span lang="en">Within seconds the app opens the same file on your Mac. Your last words are there, and you can go on writing and compiling.</span><span lang="de">Nach wenigen Sekunden öffnet die App dieselbe Datei auf deinem Mac. Deine letzten Wörter sind da, du schreibst weiter und erzeugst dein PDF.</span></p>
+      </li>
+      <li>
+        <h3><span lang="en">Back online</span><span lang="de">Wieder im Netz</span></h3>
+        <p><span lang="en">Onleaf merges what you and the others wrote. If two of you changed the same words, it shows you both versions and you choose.</span><span lang="de">Onleaf führt zusammen, was du und die anderen geschrieben habt. Habt ihr dieselben Wörter geändert, siehst du beide Fassungen und wählst aus.</span></p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap two">
+    <div>
+      <h2><span lang="en">Tools beside your paper</span><span lang="de">Werkzeuge neben deinem Paper</span></h2>
+      <p class="lead"><span lang="en">Most of them need no AI at all. If you want AI, it runs with your own account.</span><span lang="de">Die meisten brauchen gar keine KI. Willst du KI nutzen, läuft sie mit deinem eigenen Konto.</span></p>
+      <dl class="can">
+        <div><dt><span lang="en">References and Zotero</span><span lang="de">Literatur und Zotero</span></dt><dd><span lang="en">Find citations without an entry, fill gaps from the DOI, add works from your library.</span><span lang="de">Findet Zitate ohne Eintrag, ergänzt Lücken über die DOI und übernimmt Quellen aus deiner Bibliothek.</span></dd></div>
+        <div><dt><span lang="en">Before you submit</span><span lang="de">Vor der Einreichung</span></dt><dd><span lang="en">Check length, anonymity and open to-dos. Make a PDF that shows what changed.</span><span lang="de">Prüft Länge, Anonymität und offene To-dos. Macht ein PDF, das die Änderungen zeigt.</span></dd></div>
+        <div><dt>Word</dt><dd><span lang="en">Turn a .docx into LaTeX, or give a Word file to a <span class="nb">co-author</span>.</span><span lang="de">Macht aus einer .docx LaTeX, oder aus deinem Paper eine Word-Datei für Mitautoren.</span></dd></div>
+        <div><dt><span lang="en">AI chat</span><span lang="de">KI-Chat</span></dt><dd><span lang="en">Codex answers in a chat and can enter its changes as suggestions. Claude Code, Gemini CLI and OpenCode run in a terminal next to the text.</span><span lang="de">Codex antwortet in einem Chat und kann Änderungen als Vorschläge eintragen. Claude Code, Gemini CLI und OpenCode laufen in einem Terminal neben dem Text.</span></dd></div>
+      </dl>
+    </div>
+    <figure>
+      <img src="img/ask.webp" width="914" height="1640" loading="lazy" alt="The AI chat asks: May it answer this comment in Overleaf? Buttons: Do not allow, Allow once, Allow everything in this chat">
+      <figcaption class="small soft"><span lang="en">The chat asks before it runs a command or writes to your <span class="nb">co-authors</span>.</span><span lang="de">Der Chat fragt, bevor er einen Befehl ausführt oder deinen Mitautoren schreibt.</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2><span lang="en">Install</span><span lang="de">Installieren</span></h2>
+    <ol class="steps">
+      <li><span lang="en"><a href="https://github.com/Kostic86/onleaf/releases/latest">Download the .dmg</a> and drag Onleaf to Applications.</span><span lang="de"><a href="https://github.com/Kostic86/onleaf/releases/latest">Lade die .dmg</a> und zieh Onleaf auf „Applications“.</span></li>
+      <li><span lang="en">Open Onleaf. macOS blocks the first start, because the app has no Apple signature yet. Click “Done”, then open System Settings, “Privacy &amp; Security”, and click “Open Anyway”.</span><span lang="de">Öffne Onleaf. macOS blockiert den ersten Start, weil die App noch keine Apple-Signatur hat. Klick auf „Fertig“, öffne die Systemeinstellungen, dann „Datenschutz &amp; Sicherheit“, und klick auf „Dennoch öffnen“.</span></li>
+      <li><span lang="en">Enter the address of your Overleaf server and sign in on its login page.</span><span lang="de">Gib die Adresse deines Overleaf-Servers ein und melde dich auf seiner Login-Seite an.</span></li>
+      <li><span lang="en">When macOS asks for the keychain, enter your Mac password and choose “Always Allow”. macOS asks again after each update.</span><span lang="de">Fragt macOS nach dem Schlüsselbund, gib dein Mac-Passwort ein und wähle „Immer erlauben“. Nach jedem Update fragt macOS noch einmal.</span></li>
+    </ol>
+    <p class="lead"><span lang="en">To make PDFs offline you also need LaTeX, for example <a href="https://tug.org/mactex/">MacTeX</a>.</span><span lang="de">Für PDFs ohne Internet brauchst du außerdem LaTeX, zum Beispiel <a href="https://tug.org/mactex/">MacTeX</a>.</span></p>
+  </div>
+</section>
+
+<section id="server">
+  <div class="wrap">
+    <h2><span lang="en">What your server needs</span><span lang="de">Was dein Server braucht</span></h2>
+    <p class="lead"><span lang="en">Offline work and the tools use <a href="https://ovrlf.rky.sh/">overleaf-mcp</a>, a free add-on that the person who runs your server installs once. Without it you can still write online in the app.</span><span lang="de">Offline-Arbeit und Werkzeuge nutzen <a href="https://ovrlf.rky.sh/">overleaf-mcp</a>, eine kostenlose Erweiterung. Wer euren Server betreibt, installiert sie einmal. Ohne sie kannst du in der App trotzdem online schreiben.</span></p>
+    <p class="lead"><span lang="en">I have tested Onleaf with Overleaf Community Edition 6.4.2. Tracked changes and comments appear if your server has them.</span><span lang="de">Getestet habe ich Onleaf mit Overleaf Community Edition 6.4.2. Vorschläge und Kommentare siehst du, wenn dein Server sie hat.</span></p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span lang="en">Before you decide</span><span lang="de">Gut zu wissen, bevor du dich entscheidest</span></h2>
+    <ul class="honest">
+      <li><span lang="en">Your papers are plain files in the folder <code>Overleaf</code> on your Mac. Onleaf talks to your server and to no server of mine.</span><span lang="de">Deine Papers sind normale Dateien im Ordner <code>Overleaf</code> auf deinem Mac. Onleaf spricht mit deinem Server und mit keinem von mir.</span></li>
+      <li><span lang="en">An AI tool sends what it reads to its provider, for example OpenAI. It runs on your Mac with your rights.</span><span lang="de">Ein KI-Programm schickt, was es liest, an seinen Anbieter, zum Beispiel OpenAI. Es läuft auf deinem Mac mit deinen Rechten.</span></li>
+      <li><span lang="en">A text by someone else can contain hidden instructions to an AI. Read what the chat asks you before you allow it.</span><span lang="de">Fremde Texte können versteckte Anweisungen an eine KI enthalten. Lies, was der Chat dich fragt, bevor du es erlaubst.</span></li>
+      <li><span lang="en">This is an early version. I wrote most of it with AI coding tools and use it for my own papers. I have not tried it on an Intel Mac yet.</span><span lang="de">Das ist eine frühe Version. Ich habe sie größtenteils mit KI-Werkzeugen programmiert und nutze sie für meine eigenen Papers. Auf einem Intel-Mac habe ich sie noch nicht ausprobiert.</span></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><span lang="en">By Konstantin Aal. Free software under the</span><span lang="de">Von Konstantin Aal. Freie Software unter der</span> <a href="https://github.com/Kostic86/onleaf/blob/main/LICENSE">AGPL-3.0</a> · <a href="https://github.com/Kostic86/onleaf"><span lang="en">Source code</span><span lang="de">Quelltext</span></a> · <a href="https://github.com/Kostic86/onleaf/issues"><span lang="en">Report a problem</span><span lang="de">Problem melden</span></a></p>
+    <p class="small"><span lang="en">Onleaf is a fork of <a href="https://github.com/HaiXuan-Lin/LocalLeaf">LocalLeaf</a> by H.X. Lin and uses the editor of <a href="https://github.com/overleaf/overleaf">Overleaf Community Edition</a>.</span><span lang="de">Onleaf ist ein Fork von <a href="https://github.com/HaiXuan-Lin/LocalLeaf">LocalLeaf</a> von H.X. Lin und nutzt den Editor der <a href="https://github.com/overleaf/overleaf">Overleaf Community Edition</a>.</span></p>
+    <p class="small"><span lang="en">Unofficial: not affiliated with or endorsed by Overleaf. “Overleaf” is a trademark of Digital Science. This page sets no cookies and loads nothing from other sites.</span><span lang="de">Inoffiziell: Onleaf gehört nicht zu Overleaf und wird von Overleaf nicht unterstützt. „Overleaf“ ist eine Marke von Digital Science. Diese Seite setzt keine Cookies und lädt nichts von anderen Seiten.</span></p>
+  </div>
+</footer>
+<script>
+  var root = document.documentElement, net = document.getElementById('net')
+  net.onclick = function () { net.setAttribute('aria-checked', net.getAttribute('aria-checked') !== 'true') }
+  document.getElementById('lang').onclick = function () {
+    root.lang = root.lang === 'de' ? 'en' : 'de'
+    try { localStorage.setItem('lang', root.lang) } catch (e) {}
+  }
+</script>
+</body>
+</html>

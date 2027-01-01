@@ -64,6 +64,35 @@ async function main() {
   copyDir("preload");
   copyDir("shims");
 
+  // The terminal of the AI panel. node-pty comes with ready-made programs for
+  // both kinds of Mac; npm drops the execute bit of its helper.
+  const modules = Path.join(APP_DIR, "node_modules");
+  fs.rmSync(modules, { recursive: true, force: true });
+  for (const path of [
+    "node-pty/package.json",
+    "node-pty/LICENSE",
+    "node-pty/lib",
+    "node-pty/prebuilds/darwin-arm64",
+    "node-pty/prebuilds/darwin-x64",
+    "@xterm/xterm/package.json",
+    "@xterm/xterm/LICENSE",
+    "@xterm/xterm/lib/xterm.js",
+    "@xterm/xterm/css/xterm.css",
+    "@xterm/addon-fit/package.json",
+    "@xterm/addon-fit/LICENSE",
+    "@xterm/addon-fit/lib/addon-fit.js",
+  ]) {
+    const from = Path.join(DESKTOP_DIR, "node_modules", path);
+    fs.cpSync(from, Path.join(modules, path), { recursive: true });
+  }
+  for (const arch of ["arm64", "x64"]) {
+    fs.chmodSync(
+      Path.join(modules, `node-pty/prebuilds/darwin-${arch}/spawn-helper`),
+      0o755,
+    );
+  }
+  removeSourceMaps(modules);
+
   const pkg = JSON.parse(
     fs.readFileSync(Path.join(DESKTOP_DIR, "package.json"), "utf8"),
   );

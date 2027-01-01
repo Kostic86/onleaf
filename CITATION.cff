@@ -1,21 +1,20 @@
 cff-version: 1.2.0
 message: >-
-  If you refer to LocalLeaf, please cite it together with Overleaf Community
-  Edition, the software it is built on (listed under references).
+  If you refer to Onleaf, please cite it together with LocalLeaf and Overleaf
+  Community Edition, the software it is built on (listed under references).
 type: software
-title: "LocalLeaf: the Overleaf editor as an offline macOS application"
+title: "Onleaf: Overleaf on the Mac, online and offline"
 abstract: >-
-  LocalLeaf is a modified version of Overleaf Community Edition. It packages
-  Overleaf's LaTeX editor as a native macOS application that works on a local
-  folder and compiles with the TeX distribution installed on the computer,
-  without a server, an account or a network connection.
+  Onleaf connects to an Overleaf server as a native macOS application: online
+  with the server's own editor, offline with a local one that works on a
+  folder and compiles with the installed TeX, and it syncs the two.
 authors:
-  - family-names: Lin
-    given-names: Haixuan
-repository-code: "https://github.com/HaiXuan-Lin/LocalLeaf"
+  - family-names: Aal
+    given-names: Konstantin
+repository-code: "https://github.com/Kostic86/onleaf"
+url: "https://onleaf.rky.sh"
 license: AGPL-3.0-only
-version: 0.1.0
-date-released: "2026-11-12"
+version: 0.3.2
 keywords:
   - LaTeX
   - editor
@@ -23,6 +22,14 @@ keywords:
   - macOS
   - offline
 references:
+  - type: software
+    title: "LocalLeaf: the Overleaf editor as an offline macOS application"
+    authors:
+      - family-names: Lin
+        given-names: Haixuan
+    repository-code: "https://github.com/HaiXuan-Lin/LocalLeaf"
+    license: AGPL-3.0-only
+    date-released: "2026-11-12"
   - type: software
     title: Overleaf Community Edition
     authors:

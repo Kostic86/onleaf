@@ -1,15 +1,15 @@
-# Keeping LocalLeaf up to date with Overleaf
+# Keeping Onleaf up to date with Overleaf
 
-LocalLeaf is built to follow Overleaf: when Overleaf's editor gains a feature,
-merging the newer Overleaf brings it into LocalLeaf, usually without further
+Onleaf is built to follow Overleaf: when Overleaf's editor gains a feature,
+merging the newer Overleaf brings it into Onleaf, usually without further
 work. This file describes how the two fit together, how to update, and what to
 do when an update needs attention.
 
-## How LocalLeaf sits on top of Overleaf
+## How Onleaf sits on top of Overleaf
 
 This repository is the Overleaf repository plus a small, separate layer:
 
-| LocalLeaf's own files                 |                                                           |
+| Onleaf's own files                 |                                                           |
 | ------------------------------------- | --------------------------------------------------------- |
 | `desktop/`                            | the app: local backend, packaging, tests, these documents |
 | `services/web/modules/desktop/`       | the front-end side, an ordinary Overleaf module           |
@@ -17,7 +17,7 @@ This repository is the Overleaf repository plus a small, separate layer:
 | `README.md`, `NOTICE`, `CITATION.cff` | project documents (`README.md` replaces Overleaf's)       |
 | `.gitignore`                          | Overleaf's file with a few lines added at the end         |
 
-No other file of Overleaf is edited. Everything LocalLeaf changes about the
+No other file of Overleaf is edited. Everything Onleaf changes about the
 editor happens at build time, through four mechanisms that are all listed in
 one place each:
 
@@ -36,8 +36,8 @@ The backend (`desktop/main/`) implements the part of Overleaf's servers that
 the editor talks to: HTTP requests (`server/Api.js`), socket.io events
 (`project/ProjectSession.js`), compiling (`project/Compiler.js`).
 
-`desktop/upstream.json` records the Overleaf commit LocalLeaf is based on and
-every Overleaf file that LocalLeaf replaces, reuses unchanged, has ported
+`desktop/upstream.json` records the Overleaf commit Onleaf is based on and
+every Overleaf file that Onleaf replaces, reuses unchanged, has ported
 logic from, or relies on as the contract between editor and servers.
 
 ## Updating
@@ -58,8 +58,8 @@ A branch, tag or commit of Overleaf can be given as an argument; the default
 is `main`. The script fetches from a git remote that points at
 `github.com/overleaf/overleaf` if there is one, and from the URL otherwise.
 
-Step 2 merges Overleaf into the current branch, keeps LocalLeaf's `README.md`,
-records the new base in `desktop/upstream.json` and commits. If LocalLeaf does
+Step 2 merges Overleaf into the current branch, keeps Onleaf's `README.md`,
+records the new base in `desktop/upstream.json` and commits. If Onleaf does
 not fit the new version, the merge is left staged but uncommitted, with a list
 of what to adapt; `git merge --abort` undoes it.
 
@@ -71,7 +71,7 @@ weeks.
 `update-from-overleaf.sh --check` (or `node desktop/scripts/check-upstream.js
 --against <commit>`) prints two things.
 
-**Whether LocalLeaf fits.** These are hard requirements; `build.sh` checks them
+**Whether Onleaf fits.** These are hard requirements; `build.sh` checks them
 too and stops before installing any package:
 
 | Message                                           | What to do                                                                                                                                                             |
@@ -84,7 +84,7 @@ too and stops before installing any package:
 **What changed since the recorded base.** These are things to look at, not
 errors:
 
-- _Changed files that LocalLeaf depends on_, grouped by kind, each with the
+- _Changed files that Onleaf depends on_, grouped by kind, each with the
   local file to compare and a ready `git diff` command.
   - `replaced`: if the desktop version was derived from the original
     (`toolbar/menu-bar.tsx`, `toolbar/project-title.tsx`,
@@ -95,13 +95,13 @@ errors:
   - `contract`: see the next points.
 - _New requests in the editor's code_, marked `handled by Api.js` or `not
 handled`. An unhandled request matters only if it belongs to a feature that
-  LocalLeaf keeps: add a route to `desktop/main/server/Api.js`. Requests of
+  Onleaf keeps: add a route to `desktop/main/server/Api.js`. Requests of
   removed features (sharing, history, subscriptions) can be ignored.
 - _New socket.io events_: add a `case` in `ProjectSession.handleSocketEvent`.
 - _New page data (meta tags)_, marked when `html.js` does not render them. The
   editor treats a missing tag as `undefined`; add it when a kept feature needs
   it.
-- _New / removed module slots_: new places where LocalLeaf could add or hide
+- _New / removed module slots_: new places where Onleaf could add or hide
   something without replacing a module.
 - _Toolchain_: `build.sh` reads the Node.js and Yarn versions from Overleaf's
   `package.json`, so they follow by themselves.
@@ -115,7 +115,7 @@ handled`. An unhandled request matters only if it belongs to a feature that
 3. Run the app with logging and click through the editor:
 
    ```sh
-   LOCALLEAF_DEBUG=1 desktop/dist/LocalLeaf.app/Contents/MacOS/LocalLeaf path/to/a/latex/folder
+   LOCALLEAF_DEBUG=1 desktop/dist/Onleaf.app/Contents/MacOS/Onleaf path/to/a/latex/folder
    ```
 
    Every request and socket event the backend does not know is printed
@@ -128,8 +128,8 @@ handled`. An unhandled request matters only if it belongs to a feature that
    in `Api.js`, or hide the feature — switch it off in `projectView().features`
    or the split-test list in `webpack.config.desktop.js`, or replace its
    entry-point component in `replacements.js`.
-5. If Overleaf added a file whose name LocalLeaf also uses, or if a new
-   upstream file should always keep LocalLeaf's version on merges, add it to
+5. If Overleaf added a file whose name Onleaf also uses, or if a new
+   upstream file should always keep Onleaf's version on merges, add it to
    `keepOursOnMerge` in `desktop/upstream.json`.
 
 ## Rules that keep updates cheap

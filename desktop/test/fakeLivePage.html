@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fake Overleaf — Test: Paper/1</title>
+  <style>
+    body { margin: 20px; font: 16px system-ui, sans-serif; }
+    header { display: flex; gap: 24px; margin-bottom: 16px; }
+    textarea { box-sizing: border-box; width: 100%; height: 80vh; font: 16px monospace; }
+  </style>
+</head>
+<body>
+  <header><a href="/project">Projects</a><span id="doc-name"></span><span id="status" role="status"></span></header>
+  <textarea id="editor" aria-label="Document text" spellcheck="false"></textarea>
+  <script>
+    "use strict";
+    /* FAKE_LIVE_LIBRARIES */
+
+    function createLiveEditor(snapshot, options = {}) {
+      const request = options.fetch || fetch;
+      const now = options.now || Date.now;
+      const later = options.setTimeout || setTimeout;
+      const cancel = options.clearTimeout || clearTimeout;
+      const uuid = options.uuid || (() => crypto.randomUUID());
+      let text = snapshot.text;
+      let version = snapshot.version;
+      let cursor = 0;
+      let lastSuccess = now();
+      let serverReadOnly = snapshot.readOnly;
+      let due = Infinity;
+      let pending = [];
+      let flight = null;
+      let posting = false;
+      let polling = false;
+      let stopped = false;
+      let started = false;
+      let tickTimer, sendTimer;
+      const controllers = new Set();
+      const readOnly = () => serverReadOnly || now() - lastSuccess >= 30000;
+      const head = () => options.cursor ? options.cursor() : cursor;
+      const draw = () => options.render?.(text, readOnly(), head());
+      const view = { state: {
+        doc: { toString: () => text },
+        get readOnly() { return readOnly(); },
+        selection: { main: { get head() { return head(); } } },
+      }, setState() {} };
+      const store = { get(path) {
+        if (path === "editor.view") return view;
+        if (path === "editor.open_doc_name") return snapshot.name;
+        if (path === "editor.open_doc_id") return snapshot.docId;
+      } };
+
+      function receive(answer) {
+        for (const change of answer.changes) {
+          if (change.version <= version) continue;
+          if (change.version !== version + 1) throw new Error("Missing live update");
+          if (pending[0]?.id === change.id) {
+            pending.shift();
+            if (flight?.id === change.id) flight = null;
+          } else {
+            let op = change.op;
+            for (const local of pending) {
+              [local.op, op] = otText.transformX(local.op, op);
+            }
+            cursor = otText.transformCursor(head(), op, "right");
+            text = otText.apply(text, op);
+            options.render?.(text, readOnly(), cursor);
+          }
+          version = change.version;
+        }
+        serverReadOnly = answer.readOnly;
+        lastSuccess = now();
+        draw();
+      }
+
+      async function exchange(url, init) {
+        const controller = new AbortController();
+        controllers.add(controller);
+        const timeout = later(() => controller.abort(), 1000);
+        try {
+          const response = await request(url, {
+            ...init, signal: controller.signal, credentials: "same-origin", cache: "no-store",
+          });
+          if (response.status === 401 || (response.redirected && new URL(response.url).pathname === "/login")) {
+            options.onSignedOut?.();
+          }
+          if (!response.ok) throw new Error("Live request failed");
+          const answer = await response.json();
+          if (!stopped) receive(answer);
+        } finally {
+          cancel(timeout);
+          controllers.delete(controller);
+        }
+      }
+
+      async function flush() {
+        if (stopped || posting || pending.length === 0) return;
+        if (!flight) {
+          if (now() < due) return;
+          // Keep the original request for retries, even while polling rebases the queue.
+          flight = { id: pending[0].id, op: pending[0].op, version };
+        }
+        posting = true;
+        try {
+          await exchange(snapshot.endpoint, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(flight),
+          });
+        } catch {
+          // The server may have applied the edit before the response was lost.
+        } finally {
+          posting = false;
+        }
+      }
+
+      async function poll() {
+        if (polling) return;
+        polling = true;
+        try {
+          await exchange(`${snapshot.endpoint}&since=${version}`);
+        } catch {
+          // Pending text stays in memory until a request succeeds or the page reloads.
+        } finally {
+          polling = false;
+        }
+      }
+
+      function tick() {
+        if (stopped) return;
+        draw();
+        void poll();
+        void flush();
+        tickTimer = later(tick, 100);
+      }
+
+      return {
+        view, store,
+        input(value, position = value.length) {
+          if (stopped || readOnly()) return draw();
+          const op = diffText(text, value);
+          text = value;
+          cursor = position;
+          if (op.length === 0) return;
+          const last = pending.at(-1);
+          if (last && last.id !== flight?.id) last.op = otText.compose(last.op, op);
+          else pending.push({ id: uuid(), op });
+          due = now() + 300;
+          cancel(sendTimer);
+          sendTimer = later(flush, 300);
+          draw();
+        },
+        start() {
+          if (started || stopped) return;
+          started = true;
+          tick();
+        },
+        stop() {
+          stopped = true;
+          cancel(tickTimer);
+          cancel(sendTimer);
+          for (const controller of controllers) controller.abort();
+          pending = [];
+        },
+      };
+    }
+
+    if (typeof document !== "undefined") {
+      const snapshot = /* FAKE_LIVE_SNAPSHOT */;
+      const textarea = document.getElementById("editor");
+      document.getElementById("doc-name").textContent = snapshot.name;
+      textarea.value = snapshot.text;
+      const editor = createLiveEditor(snapshot, {
+        cursor: () => textarea.selectionDirection === "backward" ? textarea.selectionStart : textarea.selectionEnd,
+        render(text, readOnly, cursor) {
+          if (textarea.value !== text) {
+            textarea.value = text;
+            textarea.setSelectionRange(cursor, cursor);
+          }
+          textarea.readOnly = readOnly;
+          document.getElementById("status").textContent = readOnly ? "Read only" : "Editing";
+        },
+        onSignedOut: () => window.location.assign("/login"),
+      });
+      window.overleaf = { unstable: { store: editor.store } };
+      textarea.addEventListener("input", () => editor.input(textarea.value));
+      window.addEventListener("pagehide", () => editor.stop());
+      editor.start();
+      // As Overleaf: the event names the document, then the editor shows it.
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("doc:after-opened", { detail: { docId: snapshot.docId } }));
+        setTimeout(() => editor.view.setState(), 50);
+      }, 200);
+      window.addEventListener("editor:gotoLine", ({ detail }) => { window.wentTo = detail.gotoLine; });
+      window.io = { connect: () => ({
+        on(name, listener) {
+          if (name !== "joinProjectResponse") return;
+          const docs = snapshot.docs.map(([id, path]) => ({ _id: id, name: path }));
+          setTimeout(listener, 20, { project: { rootFolder: [{ docs, folders: [] }] } });
+        },
+        disconnect() {},
+      }) };
+    }
+  </script>
+</body>
+</html>

@@ -45,6 +45,7 @@ function contentDisposition(filename) {
  * @param {Request} request
  * @param {object} [options]
  * @param {string} [options.contentType]
+ * @param {boolean} [options.own] part of the app, not of a project
  * @param {boolean} [options.immutable] content-hashed build asset
  * @param {string} [options.downloadName] send as an attachment
  */
@@ -64,6 +65,13 @@ async function serveFile(absPath, request, options = {}) {
       ? "public, max-age=31536000, immutable"
       : "no-store",
   };
+  if (!options.own) {
+    // Files of a project may come from anybody. Opened as a page, they get no
+    // scripts and are not part of this app.
+    headers["Content-Security-Policy"] =
+      "sandbox; default-src 'none'; style-src 'unsafe-inline'";
+    headers["X-Content-Type-Options"] = "nosniff";
+  }
   if (options.downloadName) {
     headers["Content-Disposition"] = contentDisposition(options.downloadName);
   }
