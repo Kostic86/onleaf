@@ -71,7 +71,17 @@ export type StringKey =
   | "tex-change"
   | "tex-locate"
   | "remove-recent"
-  | "folder-missing";
+  | "folder-missing"
+  | "symbols"
+  | "symbols-greek"
+  | "symbols-operators"
+  | "symbols-relations"
+  | "symbols-arrows"
+  | "symbols-misc"
+  | "symbols-search"
+  | "symbols-none"
+  | "symbols-package"
+  | "symbols-close";
 
 export type Strings = (
   key: StringKey,

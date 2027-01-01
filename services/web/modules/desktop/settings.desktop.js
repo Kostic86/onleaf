@@ -28,6 +28,9 @@ module.exports = {
       component("desktop-commands.tsx"),
       component("compile-preview.tsx"),
     ],
+    // The Ω button of the editor toolbar. Overleaf's own palette is not part of
+    // the Community Edition; the button, the pane and its styles are.
+    sourceEditorSymbolPalette: [component("symbol-palette.tsx")],
     // CodeMirror: ⌥A/S/D/W/Q/L move the cursor.
     sourceEditorExtensions: [extension("option-cursor-keys.ts")],
   },

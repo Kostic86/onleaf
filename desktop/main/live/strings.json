@@ -65,7 +65,17 @@
     "tex-change": "Change",
     "tex-locate": "Locate",
     "remove-recent": "Remove from this list",
-    "folder-missing": "This folder no longer exists"
+    "folder-missing": "This folder no longer exists",
+    "symbols": "Symbols",
+    "symbols-greek": "Greek",
+    "symbols-operators": "Operators",
+    "symbols-relations": "Relations",
+    "symbols-arrows": "Arrows",
+    "symbols-misc": "More",
+    "symbols-search": "Search symbols",
+    "symbols-none": "No symbol found",
+    "symbols-package": "needs \\usepackage{{package}}",
+    "symbols-close": "Close"
   },
   "de": {
     "address-empty": "Gib die Adresse deines Overleaf-Servers ein, um loszulegen.",
@@ -133,6 +143,16 @@
     "tex-change": "Ändern",
     "tex-locate": "Suchen",
     "remove-recent": "Aus der Liste entfernen",
-    "folder-missing": "Diesen Ordner gibt es nicht mehr"
+    "folder-missing": "Diesen Ordner gibt es nicht mehr",
+    "symbols": "Symbole",
+    "symbols-greek": "Griechisch",
+    "symbols-operators": "Operatoren",
+    "symbols-relations": "Relationen",
+    "symbols-arrows": "Pfeile",
+    "symbols-misc": "Weitere",
+    "symbols-search": "Symbole suchen",
+    "symbols-none": "Kein Symbol gefunden",
+    "symbols-package": "braucht \\usepackage{{package}}",
+    "symbols-close": "Schließen"
   }
 }
