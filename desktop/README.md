@@ -83,6 +83,7 @@ Automatic syncs never ask. Conflicts and deletions wait until the state in the t
 - `.overleaf-sync/` in the folder holds the server it belongs to (`state.json`), the common version (`base/`) and everything a sync replaced (`backup/`).
 - TeX runs in a macOS sandbox (`main/project/sandbox.js`), because a `.tex` file can start commands: no network, no other apps, writing only in the project. It reads the project, the TeX installation and its fonts, but nothing else of the home folder. So shared `.bib` or `.sty` files have to be in the project or in `~/Library/texmf`. Programs and settings outside the home folder stay readable.
 - What TeX may read, a document can copy into its PDF or into a file of the project, and with that to its co-authors. That includes your own `~/.latexmkrc`: keep no passwords in it. A hard link that you put into a project yourself is readable, too.
+- **Versions** of each folder are kept on this Mac (`main/project/History.js`, in the app's settings folder under `history/`) and shown in Overleaf's own history view: compare, name, bring back a file or everything. A version is taken 20 seconds after the last change, at the latest every 3 minutes. Older ones are thinned out to one per 10 minutes, hour and day; named ones stay. Files over 25 MB are not kept.
 - A `latexmkrc` in a project is a program. It runs only after a yes to exactly its text, and in the same sandbox.
 - Links that lead out of a project are not shown.
 - Only `https` addresses are accepted, except for a server on the same Mac.
@@ -104,7 +105,7 @@ The tools are not in the sandbox of TeX. Texts of co-authors can contain orders 
 
 ## What was removed from Overleaf
 
-Sign-up and login, the project dashboard, sharing and link sharing, collaborators and their cursors, chat, comments and track changes, history and labelled versions, project copy/templates/submission, Dropbox, GitHub and git-bridge integration, reference manager integrations, linked files from URLs or other projects, subscriptions and upgrade prompts, analytics and error reporting, the Python runner, AI features, admin pages.
+Sign-up and login, the project dashboard, sharing and link sharing, collaborators and their cursors, chat, comments and track changes, project copy/templates/submission, Dropbox, GitHub and git-bridge integration, reference manager integrations, linked files from URLs or other projects, subscriptions and upgrade prompts, analytics and error reporting, the Python runner, AI features, admin pages.
 
 Kept: the source and visual editors, autocomplete (commands, `\ref`, `\cite`, packages), spell check, file tree with upload/drag and drop, file outline, project-wide search, the PDF viewer, log viewer with hints, SyncTeX, word count, symbol palette, keybindings (Vim/Emacs), themes, the detached PDF window, all interface translations.
 
@@ -166,7 +167,6 @@ cd desktop && LOCALLEAF_DEBUG=1 npx electron . path/to/folder
 
 - Files must be UTF-8 to be edited. Files in other encodings (Latin-1, GBK) are listed and previewed but opened read-only as plain files.
 - Text files larger than 2 MB are treated as read-only files.
-- There is no version history: use git in the folder.
 - Characters outside the Basic Multilingual Plane (emoji) typed in the editor are replaced, as on overleaf.com; existing ones in a file are preserved.
 - Very large folders (more than 20 000 entries) are only partly shown: open the project folder, not a parent of it.
 - The build folder is always `build/` next to the compiled file; it cannot be renamed, and a folder of your own called `build` is hidden from the file tree too.

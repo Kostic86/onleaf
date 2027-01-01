@@ -7,9 +7,8 @@
 const TOOLBAR = "features/ide-react/components/toolbar";
 
 module.exports = {
-  // Sharing, collaborators and history need Overleaf's servers.
+  // Sharing and collaborators need Overleaf's servers.
   [`${TOOLBAR}/share-project-button`]: "null-component.tsx",
-  [`${TOOLBAR}/show-history-button`]: "null-component.tsx",
   [`${TOOLBAR}/online-users`]: "null-component.tsx",
   [`${TOOLBAR}/request-access-button`]: "null-component.tsx",
 

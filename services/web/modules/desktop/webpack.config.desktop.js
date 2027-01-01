@@ -129,6 +129,8 @@ const desktopConfig = {
   splitTestVariants: {
     // count words in the browser instead of asking the compile server
     "word-count-client": "enabled",
+    // the history view can bring one file back, not only a deleted one
+    "revert-file": "enabled",
   },
 };
 

@@ -577,6 +577,38 @@ require("readline").createInterface({ input: process.stdin }).on("line", (line) 
       40,
     );
     await shot("6-question");
+    // nothing in the toolbar may cover anything else, down to the smallest window
+    for (const width of [720, 960, 1280]) {
+      await app.evaluate(({ BrowserWindow }, w) => {
+        BrowserWindow.getAllWindows()[0].setContentSize(w, 680);
+      }, width);
+      await page.waitForTimeout(500);
+      await shot(`6-toolbar-${width}`);
+      const covered = await page.evaluate(() => {
+        const boxes = [
+          ...document.querySelectorAll(
+            ".ide-redesign-toolbar button, .ide-redesign-toolbar a, .desktop-toolbar-end button",
+          ),
+        ]
+          .map((el) => [el.className, el.getBoundingClientRect()])
+          .filter(([, r]) => r.width > 2);
+        const found = [];
+        boxes.forEach(([a, r], i) =>
+          boxes.slice(i + 1).forEach(([b, q]) => {
+            if (
+              Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 &&
+              Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1
+            )
+              found.push(`${a} / ${b}`);
+          }),
+        );
+        return found;
+      });
+      assert.deepEqual(covered, [], `toolbar at ${width}`);
+    }
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].setContentSize(960, 680);
+    });
     await page.click("#project-title-options");
     await page.click("text=Go online");
     await page.waitForTimeout(6000);

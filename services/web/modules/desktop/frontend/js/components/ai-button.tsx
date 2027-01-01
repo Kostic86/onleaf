@@ -31,7 +31,7 @@ export default function AiButton() {
         onClick={() => void getBridge()?.aiToggle()}
       >
         <MaterialIcon type="smart_toy" unfilled />
-        {t("ai")}
+        <span>{t("ai")}</span>
       </button>
     </OLTooltip>
   );

@@ -14,7 +14,7 @@ authors:
 repository-code: "https://github.com/Kostic86/onleaf"
 url: "https://onleaf.rky.sh"
 license: AGPL-3.0-only
-version: 0.3.2
+version: 0.4.0
 keywords:
   - LaTeX
   - editor

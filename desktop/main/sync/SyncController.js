@@ -281,6 +281,7 @@ class SyncController {
   filesChanged(rootPath) {
     for (const session of this.desktop.sessions.values()) {
       if (session.rootPath === rootPath) {
+        session.history.note("online");
         session.documents.checkExternalChanges();
         session.tree.scheduleRescan();
       }

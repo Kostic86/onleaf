@@ -205,20 +205,16 @@ route(
   },
 );
 
-route("GET", "/project/:projectId/download/zip", async ({ session }) => {
-  // Zip the folder as it is on disk, minus VCS data and build/ folders.
-  const tmpDir = await fsp.mkdtemp(Path.join(os.tmpdir(), "localleaf-zip-"));
+/** These files of a folder as a ZIP to save. */
+async function zipped(folder, files, name) {
+  const tmpDir = await fsp.mkdtemp(Path.join(os.tmpdir(), "onleaf-zip-"));
   const zipPath = Path.join(tmpDir, "project.zip");
-  const files = [];
-  for (const node of session.tree.walk()) {
-    if (node.type !== "folder") files.push(session.tree.relPath(node));
-  }
   try {
     await new Promise((resolve, reject) => {
       const child = execFile(
         "zip",
         ["-q", "-@", zipPath],
-        { cwd: session.rootPath, maxBuffer: 1024 * 1024 },
+        { cwd: folder, maxBuffer: 1024 * 1024 },
         (error) => (error ? reject(error) : resolve()),
       );
       child.stdin.end(files.join("\n") + "\n");
@@ -228,13 +224,22 @@ route("GET", "/project/:projectId/download/zip", async ({ session }) => {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="${encodeURIComponent(session.name)}.zip"`,
+        "Content-Disposition": `attachment; filename="${encodeURIComponent(name)}.zip"`,
         "Cache-Control": "no-store",
       },
     });
   } finally {
     fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+route("GET", "/project/:projectId/download/zip", async ({ session }) => {
+  // The folder as it is on disk, minus VCS data and build/ folders.
+  const files = [];
+  for (const node of session.tree.walk()) {
+    if (node.type !== "folder") files.push(session.tree.relPath(node));
+  }
+  return await zipped(session.rootPath, files, session.name);
 });
 
 // -------------------------------------------------------------------- compile
@@ -420,6 +425,132 @@ route("GET", "/project/:projectId/changes", async ({ session, query }) => {
   const since = parseInt(query.get("since"), 10);
   return json(session.snapshot.changesSince(isNaN(since) ? -1 : since));
 });
+
+// ------------------------------------------------- versions of this folder
+
+/** Who has changed something, as the history view wants it. */
+function userFor(app) {
+  const ids = {
+    me: app.appState.user.id,
+    online: "2",
+    ai: "3",
+    other: "4",
+    start: "5",
+  };
+  return (by) => {
+    const who = Object.hasOwn(ids, by) ? by : "other";
+    return {
+      id: ids[who].padStart(24, "0"),
+      email: "",
+      first_name: app.live.t(`history-${who}`),
+      last_name: "",
+    };
+  };
+}
+
+const number = (query, name) => {
+  const value = Number(query.get(name));
+  if (!Number.isFinite(value)) throw new HttpError(400, `${name} is missing`);
+  return value;
+};
+
+route(
+  "GET",
+  "/project/:projectId/version/:version([0-9]+)/zip",
+  async ({ session, params }) => {
+    const folder = await fsp.mkdtemp(Path.join(os.tmpdir(), "onleaf-old-"));
+    try {
+      const files = session.history.writeTo(folder, Number(params.version));
+      const name = `${session.name} (version ${params.version})`;
+      return await zipped(folder, files, name);
+    } finally {
+      fsp.rm(folder, { recursive: true, force: true }).catch(() => {});
+    }
+  },
+);
+
+/** No sync may run while files are brought back. */
+const restoring = (app, session, work) =>
+  app.overleaf.exclusive(session.rootPath, work);
+
+route("GET", "/project/:projectId/updates", async ({ app, session, query }) => {
+  const before = query.get("before");
+  if (before === null) session.history.take(); // with what was just typed
+  return json(
+    session.history.updates({
+      before: before === null ? undefined : number(query, "before"),
+      count: Number(query.get("min_count")) || undefined,
+      user: userFor(app),
+    }),
+  );
+});
+
+route("GET", "/project/:projectId/filetree/diff", async ({ session, query }) =>
+  json({
+    diff: session.history.fileDiff(number(query, "from"), number(query, "to")),
+  }),
+);
+
+route("GET", "/project/:projectId/diff", async ({ app, session, query }) =>
+  json({
+    diff: session.history.docDiff(
+      number(query, "from"),
+      number(query, "to"),
+      String(query.get("pathname")),
+      userFor(app),
+    ),
+  }),
+);
+
+route("GET", "/project/:projectId/labels", async ({ app, session }) =>
+  json(session.history.labelsFor(userFor(app))),
+);
+
+route(
+  "POST",
+  "/project/:projectId/labels",
+  async ({ app, session, request }) => {
+    const { comment, version } = await readJson(request);
+    return json(session.history.addLabel(comment, version, userFor(app)));
+  },
+);
+
+route(
+  "DELETE",
+  "/project/:projectId/labels/:labelId",
+  async ({ session, params }) => {
+    session.history.removeLabel(params.labelId);
+    return noContent();
+  },
+);
+
+for (const name of ["restore_file", "revert_file"]) {
+  route(
+    "POST",
+    `/project/:projectId/${name}`,
+    async ({ app, session, request }) => {
+      const { version, pathname } = await readJson(request);
+      return json(
+        await restoring(app, session, () =>
+          session.history.restoreFile(Number(version), String(pathname)),
+        ),
+      );
+    },
+  );
+}
+
+route(
+  "POST",
+  "/project/:projectId/revert-project",
+  async ({ app, session, request }) => {
+    const { version } = await readJson(request);
+    return json(
+      await restoring(app, session, () =>
+        session.history.restoreAll(Number(version)),
+      ),
+    );
+  },
+);
 
 // ------------------------------------------------------- things we do not do
 

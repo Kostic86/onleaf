@@ -276,6 +276,12 @@ class AiPanel {
     );
   }
 
+  _sessionOf({ rootPath }) {
+    return [...this.desktop.sessions.values()].find(
+      (session) => session.rootPath === rootPath,
+    );
+  }
+
   /** The paper on the server that a chat may work on, if there is one. */
   _paperOf(rootPath) {
     const { overleaf } = this.desktop;
@@ -305,6 +311,8 @@ class AiPanel {
         folders: overleaf,
         paper: this._paperOf(panel.rootPath),
         emit: (event) => {
+          if (event.type === "change")
+            this._sessionOf(panel)?.history.note("ai");
           if (panel.chat === chat && !contents.isDestroyed()) {
             contents.send("chat:event", event);
           }

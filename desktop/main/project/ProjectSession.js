@@ -7,6 +7,7 @@ const { ProjectTree } = require("./ProjectTree");
 const { Documents, decodeFile } = require("./Documents");
 const { Compiler, COMPILER_FLAGS } = require("./Compiler");
 const { Snapshot } = require("./Snapshot");
+const { History } = require("./History");
 const Metadata = require("./Metadata");
 const FileTypes = require("./FileTypes");
 
@@ -90,6 +91,11 @@ class ProjectSession extends EventEmitter {
     this.id = this.tree.id;
     this.documents = new Documents(this.tree);
     this.snapshot = new Snapshot(this.tree, this.documents);
+    this.history = new History({
+      dir: Path.join(appState.userDataDir, "history", this.id),
+      tree: this.tree,
+      documents: this.documents,
+    });
     this.compiler = new Compiler({
       tree: this.tree,
       buildsDir: Path.join(appState.buildsDir, this.id),
@@ -108,7 +114,10 @@ class ProjectSession extends EventEmitter {
       for (const clientId of clientIds) {
         this.sendTo(clientId, "otUpdateApplied", payload);
       }
+      // Without an operation it is the receipt for what was typed here.
+      this.history.note(payload.op ? null : "me");
     });
+    this.tree.on("rescanned", () => this.history.note(null));
     this.documents.on("save-error", (info) => this.emit("save-error", info));
     this.tree.on("watch-error", (error) => {
       console.warn(`[${this.name}] file watcher:`, error.message);
@@ -126,6 +135,11 @@ class ProjectSession extends EventEmitter {
   async open() {
     await this.tree.load();
     this.tree.startWatching();
+    try {
+      this.history.open();
+    } catch (error) {
+      console.warn("history:", error.message); // the paper opens all the same
+    }
     this._restoreRootDoc();
     const settings = this.appState.getProjectSettings(this.id);
     if (!COMPILER_FLAGS[settings.compiler]) {
@@ -143,6 +157,7 @@ class ProjectSession extends EventEmitter {
 
   async close() {
     this.clients.clear();
+    this.history.close();
     this.tree.close();
     await this.compiler.dispose();
     this.removeAllListeners();
@@ -277,7 +292,7 @@ class ProjectSession extends EventEmitter {
       invites: [],
       features: {
         collaborators: 0,
-        versioning: false,
+        versioning: true,
         dropbox: false,
         github: false,
         gitBridge: false,
